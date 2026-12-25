@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv*/
+data/
+csrc/*.dll
+csrc/*.so
+csrc/*.dylib
+csrc/*.obj
+csrc/*.exp
+csrc/*.lib
+*.aux
+*.log
+*.blg
+*.out

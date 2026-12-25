@@ -1,0 +1,67 @@
+{
+  "protocol_id": "RightLoRA_blind51001",
+  "title": "RightLoRA: Right-Action Exact Online LoRA-FA",
+  "locked_utc": "2026-12-24T17:56:47.942669+00:00",
+  "dev_seeds_used_for_tuning": [
+    35001,
+    35002,
+    35003
+  ],
+  "held_out_test_seeds": [
+    51001,
+    51002,
+    51003,
+    51004,
+    51005,
+    51006,
+    51007,
+    51008,
+    51009,
+    51010
+  ],
+  "n_test_seeds": 10,
+  "scientific_invariants": [
+    "Unified Right-Action recurrence H_t = lam_t * H_{t-1} @ A_t + v_t b_t^T across all 5 modern matrix-state families (Mamba-2 SSD, GLA, Gated DeltaNet, RWKV-7 Goose, mLSTM xLSTM)",
+    "Exact O(M * r * k) constant-RAM online LoRA-FA gradient via Xi_t = lam_t * Xi_{t-1} @ A_t + (scale * B_r u_t) b_t^T and grad A_r = sum_t g_t (x) phi_t",
+    "Zero-hop within-layer Xi_t is the default architecture-independent rule; 1-hop cross-layer Psi_t, d=0 immediate-only, TBPTT, and Full BPTT share identical backbones",
+    "All hyperparameters tuned exclusively on dev seeds 35001..35003; held-out test seeds 51001..51010 evaluated once after SHA-256 lock",
+    "Unconditional reporting of 4-decimal means, Student-t 95% CIs, paired t-tests, Wilcoxon signed-rank tests, Holm-Bonferroni p-values, measured RAM bytes, and honest caveats"
+  ],
+  "frozen_sha256": {
+    "src/rightlora/__init__.py": "ac9511d232ca27d02264ac75c9a1e8b10a229cb7ae30dfdd380895530ab98864",
+    "src/rightlora/cells.py": "75f1b640834ab211ed40e8ba4bb2e6e380b35967bc86a5a58456e704143d6bf6",
+    "src/rightlora/adapters.py": "2d0dc79abb9f62e147f0976c2f667bd04350ff5a90472de43e9310498532d635",
+    "src/rightlora/fast_cpp.py": "667ef96aaa64443f9843bddf251aa695ff951d4c2a99405c6f1041fce9f6affe",
+    "src/rightlora/verify.py": "85351a6df7b706110f7ef7a74c2acaf3d19706ed5296482887167c3923d022e4",
+    "csrc/rightlora_avx2_kernel.cpp": "7f0e2cd6bab55e19d182dc6fadd7645f70ae390d4d03e30880efadd6eb5cb9a1"
+  },
+  "mlstm_stabilization_changelog": {
+    "checkpoint_git_tag": "pre-cj1-mlstm",
+    "checkpoint_commit": "b1c3c24",
+    "previous_cells_py_sha256": "4afa4d88549a5c2d2f359b2f768bfc45e2c1accea6a234d590183bf716cf2338",
+    "updated_cells_py_sha256": "75f1b640834ab211ed40e8ba4bb2e6e380b35967bc86a5a58456e704143d6bf6",
+    "scope": "Surgical mLSTM-only fix in src/rightlora/cells.py (zero changes to Mamba-2 SSD, GLA, Gated DeltaNet, RWKV-7, or the other 5 frozen files).",
+    "changes": [
+      "mLSTM gate parameterization in _compute_gates_and_kq: switched raw positive log-forget pre-activation to Beck et al. (2024) Sec. 2.2 sigmoid forget gate log f_t = F.logsigmoid(u @ W_f^T + b_f) < 0 and bounded log input gate log i_t = -2 * sigmoid(u @ W_i^T + b_i) in (-2, 0), guaranteeing m_t in (-2, 0) and exp(log i_t - m_t) > exp(-2) ~ 0.1353 (empirical global min 0.2785 across n=10 seeds and T in {200, 1000, 4000}).",
+      "mLSTM normalizer denominator in _readout_tensor, forward_parallel, forward_online_scan, step, single_step_spatial, and RightActionLM 1-hop Psi_t: replaced unit floor max(|n_t^T q_t|, 1) with Beck et al. (2024) Appendix A.3 Eq. (77) stabilized floor max(|n_t^T q_t|, exp(-m_t)), verified invariant vs. unstabilized mLSTM to <= 1.14e-15 in fp64."
+    ],
+    "re_run_scope": "Re-ran only mlstm_xlstm Part 1 (T in {200, 1000, 4000}, fp64/fp32, dense/final, seeds 51001..51010) and Part 2 (2L linear/nonlinear, 4L nonlinear, T=200, fp64, seeds 51001..51010) in the single-layer/stacked exactness log; Mamba-2, GLA, Gated DeltaNet, and RWKV-7 entries verified byte-for-byte identical."
+  },
+  "verification_gates": {
+    "single_layer_fp64_max_rel_err_lt": 1e-12,
+    "single_layer_fp32_max_rel_err_lt": 1e-05,
+    "stacked_top_layer_fp64_max_rel_err_lt": 1e-12,
+    "cpp_avx2_fp32_parity_rel_err_lt": 1e-06
+  },
+  "suites": {
+    "exactness_speed_ram": {
+      "description": "10-seed (51001..51010) 5-cell BPTT exactness across T={200,1000,4000} (fp64/fp32, dense/final), 2L & 4L stacked nonlinear LLM block gradient cosines vs d=0, batch-1 CPU microsecond benchmarks (C++ AVX2 Xi_t vs PyTorch Xi_t vs TBPTT-16 vs Full BPTT across T={256,1024,4096} + Mamba-2 lazy alpha^dt event skipping), and analytic + tracemalloc-measured RAM footprints for 130M/340M/2.7B/7B LLMs"
+    },
+    "streaming_benchmarks": {
+      "description": "10-seed (51001..51010) multi-architecture streaming adaptation benchmarks: MQAR-Shift (GDN, Mamba-2, GLA, RWKV-7), CodeLM-Shift (GDN, Mamba-2, RWKV-7), real unmodified multi-domain text streaming, and rank/depth/0-hop-vs-1-hop-vs-unfrozen-B/Adam-vs-SGD ablations with Student-t 95% CIs and Holm-Bonferroni statistics"
+    },
+    "pretrained_llm": {
+      "description": "Real pretrained open-weights HuggingFace Right-Action LLMs (RWKV-7-0.1B/1.5B and Mamba-2-130M/1.3B) BPTT exactness verification on pretrained weights and live batch-1 single-pass CPU/GPU streaming domain-shift adaptation with measured RAM, VRAM, and tokens/sec"
+    }
+  }
+}

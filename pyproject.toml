@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rightlora"
 version = "1.0.0"
-description = "Constant-memory value-path online LoRA-FA for right-action matrix-state language models"
+description = "Constant-memory online LoRA-FA for Mamba-2, GLA, Gated DeltaNet, RWKV-7, and xLSTM-mLSTM"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Sam Cousins", email = "samcousinsgb@gmail.com"}]
@@ -15,6 +15,15 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.11",
 ]
+
+[project.optional-dependencies]
+hf = [
+    "huggingface-hub>=0.20",
+    "tokenizers>=0.15",
+]
+
+[project.scripts]
+rightlora-adapt = "rightlora.mamba2:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

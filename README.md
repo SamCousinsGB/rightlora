@@ -1,12 +1,62 @@
 # RightLoRA
 
-**RightLoRA: Constant-Memory Value-Path Credit for Matrix-State Language Models**
+[![CI](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml/badge.svg)](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-RightLoRA computes exact fixed-weight BPTT gradients for value-path LoRA-FA adapters in `O(M r k)` memory (constant in sequence length `T`) across five matrix-state language model families: **Mamba-2 (SSD)**, **GLA**, **Gated DeltaNet (GDN)**, **RWKV-7**, and **xLSTM-mLSTM**.
+**Adapt Mamba-2, GLA, Gated DeltaNet, RWKV-7, and xLSTM-mLSTM online in constant `O(1)` memory.**
 
-Because non-scalar state transitions in all five architectures multiply the per-head matrix state `H_t` (`P x k`) from the *right* (key side), a value-path LoRA-FA adapter (`v_t = v_t^(0) + A_r B_r u_t` with frozen `B_r`) acts on the *left* and commutes with the recurrence. The full RTRL sensitivity collapses into a running `r x k` trace `Xi_t` per head (`P` times smaller than row-decoupled RTRL), updated matrix-free in `O(r k)` per step.
+Backpropagation Through Time (BPTT) stores an activation graph that grows linearly with stream length `T` and runs out of VRAM on long streams. **RightLoRA** uses value-path LoRA with a frozen down-projection (`B_r`). Because key-side state transitions multiply the per-head matrix state from the *right* while value LoRA acts from the *left*, exact fixed-weight BPTT gradients collapse into a tiny `r x k` running trace (`Xi_t`) per head.
 
-## Quickstart
+- **Flat memory:** `1.5-12.0 MiB` of trace state at 1.3B-1.5B scale (`3.11 GiB` flat total VRAM on 48L Mamba-2-1.3B where uncheckpointed TBPTT OOMs at `w = 2,048`).
+- **Machine-precision exact inside each layer:** `<= 2.89e-15` vs. fp64 BPTT across all 5 architectures (CPU and GPU).
+- **Tiny adapters:** Save or reset only `A_r` (`~1.5 MiB` at 130M, `~12 MiB` at 1.3B; setting `A_r = 0` restores exact frozen weights).
+
+## Install
+
+```bash
+pip install git+https://github.com/SamCousinsGB/rightlora.git
+
+# With HuggingFace Hub support for pretrained Mamba-2 streaming:
+pip install "rightlora[hf] @ git+https://github.com/SamCousinsGB/rightlora.git"
+```
+
+## 1. Run the 2-Second Quickstart (No Downloads)
+
+Verifies exact BPTT parity across all 5 architectures and runs a live online streaming loop on a 2-layer Gated DeltaNet LM:
+
+```bash
+python examples/quickstart.py
+```
+
+## 2. Stream-Adapt a Pretrained Mamba-2 Model on Your Own File
+
+Adapt `state-spaces/mamba2-130m` or `state-spaces/mamba2-1.3b` online on any local text or source-code file (CPU or CUDA/ROCm GPU):
+
+```bash
+rightlora-adapt \
+  --model state-spaces/mamba2-130m \
+  --file README.md \
+  --lr 5e-4 \
+  --reset-every 2048 \
+  --compare-frozen \
+  --save my_adapter.pt \
+  --prompt "RightLoRA computes"
+```
+
+Or in Python:
+
+```python
+from rightlora.mamba2 import RightLoRAMamba2
+
+lm = RightLoRAMamba2.from_pretrained("state-spaces/mamba2-130m", rank=8)
+lm.adapt_text(open("README.md").read(), lr=5e-4, reset_every=2048)
+
+print(lm.generate("RightLoRA computes", max_new_tokens=48))
+lm.save_adapter("my_adapter.pt")   # saves tiny A_r + B_r only
+lm.reset_adapter()                 # restores exact frozen model
+```
+
+## 3. Attach RightLoRA to Custom Models
 
 ```python
 from rightlora import wrap_rightlora
@@ -15,56 +65,57 @@ model = wrap_rightlora(model, rank=8, alpha=8.0,
                        target_cells={"v_proj": (M, k)}, use_cpp=True)
 adapter = model.rightlora_adapters["v_proj"]
 
-# Per streaming token t (zero BPTT graph; matrix-free AVX2 O(rk) update):
+# Per streaming token t (zero BPTT graph; O(rk) trace update):
 adapter.state.update_gdn(z_t=adapter.state.project_z(u_t),
                          lam_t=lam_t, beta_t=beta_t, k_hat_t=k_hat_t, q_t=q_t)
 adapter.compute_grad(g_t=g_t)  # exact fixed-weight BPTT grad in adapter.A_r.grad
 ```
 
-## Key Results
+## Supported Architectures & Roadmap
 
-- **Exactness (CPU & GPU):** Matches autograd BPTT to `<= 2.89e-15` in fp64 across 600/600 single-layer checks (five families, `T <= 4,000`, including Beck et al. Sec. 2.3 / Eq. 77 stabilized mLSTM), `<= 2.40e-15` in chunkwise GPU scans, and `<= 1.08e-15` on top layers of pretrained 48L Mamba-2-1.3B and 24L RWKV-7-1.5B.
-- **CPU AVX2 & GPU Chunkwise Memory:** C++17 AVX2 microkernels run at `0.33-0.63 us/step` (`18.2x` faster at 5% active fraction via exact lazy skipping). On an AMD RX 7900 XTX, 48L Mamba-2-1.3B streaming holds flat `3.11 GiB` VRAM across `T = 128..8,192` (`2.93-3.46x` below `w = 8,192` checkpointed TBPTT, avoiding `w = 2,048` / `8,192` OOMs).
-- **Controlled Benchmarks:** 48/48 Holm-corrected online-baseline wins on multi-architecture MQAR-Shift, lower CodeLM-Shift BPT than Block-BPTT (isolated via block-reset control), and 5/5 schema-shift seed wins on pretrained RWKV-7-0.1B and Mamba-2-130M (`88.3-89.2%` Q4 accuracy).
-- **8k Pretrained Streaming Double Dissociation (`n = 10` unseen Basque Wikipedia):** Under collapse-free 2,048-token resets on 48L Mamba-2-1.3B, `RightLoRA+r2048` reaches `25.92 PPL`, beating `Frozen+r2048` (`27.78`), `d=0+r2048` (`26.76`), and `TBPTT-w32+r2048` (`26.23`) on **10/10 articles** (`p_Holm = 1.75e-4`) in `48 MiB` less VRAM. On un-reset 24L Mamba-2-130M, RightLoRA beats all 5 baselines (including `TBPTT-w32`) in pre-collapse Q1 (10/10) and H1 (9/10), whereas `TBPTT-w32`'s cross-layer backprop wins during H2/Q4 state-stuffing collapse (`89.18` vs `93.52 PPL`).
+| Architecture | Exact `O(Mrk)` PyTorch | C++17 AVX2 CPU | Chunkwise GPU (PyTorch) | Fused Triton / FLA Plugin |
+| :--- | :---: | :---: | :---: | :---: |
+| **Mamba-2 / SSD** | Ready | Ready | Ready (+ HF `mamba2-*` wrapper) | Planned ([spec](docs/TRITON_PLUGIN_SPEC.md)) |
+| **Gated DeltaNet (GDN)** | Ready | Ready | Ready | Planned ([spec](docs/TRITON_PLUGIN_SPEC.md)) |
+| **GLA** | Ready | Ready | Ready | Planned |
+| **RWKV-7 "Goose"** | Ready | Ready | Ready (CPU/PyTorch) | Planned |
+| **xLSTM-mLSTM (Eq. 77)** | Ready | PyTorch | PyTorch | Planned |
+| **Mamba-1 / Griffin** | Not supported (left-diagonal decay breaks Theorem 2 compression) | - | - | - |
 
-## Known Boundaries
+Want to help build the fused Triton kernel (`flash-linear-attention` / `mamba-ssm`)? See [docs/TRITON_PLUGIN_SPEC.md](docs/TRITON_PLUGIN_SPEC.md) for the exact kernel contract (`r/P` ~12.5% extra FLOPs) and acceptance tests.
 
-- Exactness holds for right-action value paths only (not Mamba-1/Griffin left-diagonal decays, key/query/gate projections, or softmax attention), requires frozen `B_r`, and holds strictly at fixed weights (continual updates introduce standard RTRL drift).
-- Deep stacks truncate cross-layer temporal credit at 0 hops (earliest-layer induction alignment drops to `+0.022` on Mamba-2-1.3B L4 and `+0.010` on RWKV-7-1.5B L0).
-- Pretrained Mamba-2 (`conv1d + SiLU`) and RWKV-7 L1+ (`v_first`) use an unmerged post-activation value-injection bypass (`~0.18%` inference FLOPs at 1.3B, `r = 8`).
-- GPU chunkwise scans use vectorized PyTorch matmuls; custom fused Triton kernels remain future work.
+## Optional: Build the C++17 AVX2 CPU Microkernel
 
-## Installation & C++17 AVX2 Kernel Build
-
-```bash
-pip install -e .
-```
-
-The Python package works out of the box in pure PyTorch. To enable the C++17 AVX2 microkernel (`use_cpp=True`), compile `csrc/rightlora_avx2_kernel.cpp` into `csrc/`:
+Pure PyTorch works out of the box. For fast single-thread CPU streaming (`0.33-0.63 us/step`), compile `csrc/rightlora_avx2_kernel.cpp`:
 
 ```bash
 # Linux (g++)
 g++ -O3 -mavx2 -mfma -shared -fPIC -std=c++17 csrc/rightlora_avx2_kernel.cpp -o csrc/rightlora_avx2_kernel.so
 
-# macOS (clang++; remove -mavx2 -mfma on Apple Silicon)
+# macOS (clang++; omit -mavx2 -mfma on Apple Silicon)
 clang++ -O3 -shared -fPIC -std=c++17 csrc/rightlora_avx2_kernel.cpp -o csrc/rightlora_avx2_kernel.dylib
 
 # Windows (MSVC x64 Developer Prompt)
 cl /nologo /O2 /arch:AVX2 /LD /EHsc /std:c++17 csrc\rightlora_avx2_kernel.cpp /Fe:csrc\rightlora_avx2_kernel.dll
 ```
 
-After building the C++17 kernel above, run all 7 exactness and C++ AVX2 parity tests plus the SHA-256 package lock check:
+Run the exactness + AVX2 parity suite and SHA-256 package lock check:
 
 ```bash
 python tests/test_rightlora_exactness.py
 ```
 
-## Reproducing Paper Results
+## Caveats to Know Before Using
 
-All six core files (`src/rightlora/*.py` and `csrc/rightlora_avx2_kernel.cpp`) are SHA-256-locked in `configs/protocol_rightlora.json`. Sealed JSON logs live under `results/`, and exact commands for every experiment, control, figure, and table are documented in [REPRODUCE.md](REPRODUCE.md).
+- **Value paths & frozen `B_r`:** Exactness applies to right-action value paths with frozen `B_r` at fixed weights (continual updates introduce standard RTRL drift).
+- **Deep 0-hop truncation:** Credit is exact inside each layer and 0-hop across layers. Mid/upper layers stay tightly aligned (`+0.93` to `+0.95` on 1.3B/1.5B prose), while earliest-layer induction alignment drops near `d = 0`.
+- **Periodic resets on long Mamba-2 streams:** Pretrained 2,048-context Mamba-2 models suffer length-extrapolation collapse past ~3k tokens if hidden states are never reset; keep `--reset-every 2048` on long streams (under resets at 1.3B, RightLoRA beats matched `TBPTT-w32` on 10/10 held-out Basque streams in less VRAM).
+- **Dense vs. sparse speed:** Vectorized PyTorch dense every-token streaming runs ~3x slower than frozen inference; fused Triton kernels are needed for production GPU throughput.
 
-## Citation
+## Paper & Reproduction
+
+- Full experiment scripts, sealed JSON logs, and reproduction commands: [REPRODUCE.md](REPRODUCE.md)
+- Six core files (`src/rightlora/*.py` + `csrc/rightlora_avx2_kernel.cpp`) are SHA-256-locked in `configs/protocol_rightlora.json`.
 
 ```bibtex
 @article{cousins2026rightlora,
@@ -75,6 +126,4 @@ All six core files (`src/rightlora/*.py` and `csrc/rightlora_avx2_kernel.cpp`) a
 }
 ```
 
-## License
-
-MIT License (see [LICENSE](LICENSE)).
+MIT License ([LICENSE](LICENSE)).

@@ -27,7 +27,8 @@ Writes:
   - paper_v8/figures/fig3_ablations_depth_rank_frozenB.{pdf,png}
   - paper_v8/figures/fig4_pretrained_llm_live_cpu.{pdf,png}
   - paper_v8/figures/fig5_scale_1b_and_gpu_ood.{pdf,png}
-  - paper_v8/figures/fig6_stitch_and_64k.{pdf,png}
+  - paper_v8/figures/fig6_stitch.{pdf,png}
+  - paper_v8/figures/fig7_64k_exploratory.{pdf,png}
   - paper_v8/tables/*.tex
 
 Zero hardcoded metrics, zero em dashes (U+2014 or '---'), colorblind-safe Okabe-Ito palette.
@@ -1065,13 +1066,13 @@ def make_fig6(
     g2a: Dict[str, Any],
     g2b: Dict[str, Any],
     g2b_fair: Dict[str, Any],
-    g3: Dict[str, Any],
     s_en_ckpt: Dict[str, Any],
     s_r2: Dict[str, Any],
     s_r3: Dict[str, Any],
 ) -> None:
-    fig = plt.figure(figsize=(10.2, 5.45))
-    outer = GridSpec(2, 3, hspace=0.52, wspace=0.30, width_ratios=[1.18, 1.05, 1.05])
+    """Emit clean 2x2 fig6_stitch.{pdf,png}: A1-A2 induction cosines + B1-B2 live 8k streaming."""
+    fig = plt.figure(figsize=(8.8, 5.55))
+    outer = GridSpec(2, 2, hspace=0.48, wspace=0.28, width_ratios=[1.10, 1.05])
 
     # --- Column 1 (A1 & A2): Layer-wise induction cosines (Mamba-2-1.3B fp32 & RWKV-7-1.5B) ---
     m2_m = g2a["mamba2_1.3b_fp32"]["methods"]
@@ -1081,54 +1082,54 @@ def make_fig6(
 
     ax_a1 = fig.add_subplot(outer[0, 0])
     ax_a1.axhline(0.0, color="#777777", lw=0.75, linestyle="--", zorder=1)
-    ax_a1.plot(x_m2, m2_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.45, label="0-hop ($\\Xi_t$)")
-    ax_a1.plot(x_m2, m2_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.55, label="TBPTT-$w32$")
-    ax_a1.plot(x_m2, m2_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.55, marker="^", ms=2.4, markevery=4, label="Stitch-$w8$")
-    ax_a1.plot(x_m2, m2_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.0, marker="D", ms=2.5, markevery=4, label="Stitch-$w32$")
+    ax_a1.plot(x_m2, m2_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.55, label="0-hop ($\\Xi_t$)")
+    ax_a1.plot(x_m2, m2_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.65, label="TBPTT-$w32$")
+    ax_a1.plot(x_m2, m2_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.65, marker="^", ms=2.8, markevery=4, label="Stitch-$w8$")
+    ax_a1.plot(x_m2, m2_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=2.9, markevery=4, label="Stitch-$w32$")
     x_l4 = 4.0 / 47.0
-    ax_a1.scatter([x_l4, x_l4], [m2_m["0hop"]["L4_cos"], m2_m["stitch_w32"]["L4_cos"]], color=[C_SKY, C_BLUE], s=22, zorder=6)
+    ax_a1.scatter([x_l4, x_l4], [m2_m["0hop"]["L4_cos"], m2_m["stitch_w32"]["L4_cos"]], color=[C_SKY, C_BLUE], s=26, zorder=6)
     ax_a1.annotate(
         f"L4: +{fmt_num(m2_m['0hop']['L4_cos'],2)}$\\to$+{fmt_num(m2_m['stitch_w32']['L4_cos'],2)}",
-        xy=(x_l4, m2_m["stitch_w32"]["L4_cos"]), xytext=(0.24, 0.22),
-        fontsize=6.9, color="#004C77", fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#9CC4E4", lw=0.6, alpha=0.94),
-        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.95),
+        xy=(x_l4, m2_m["stitch_w32"]["L4_cos"]), xytext=(0.24, 0.24),
+        fontsize=7.6, color="#004C77", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#9CC4E4", lw=0.65, alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.0),
     )
     ax_a1.text(0.02, 1.07, f"L0 plateau: +{fmt_num(m2_m['stitch_w32']['L0_cos'],2)} ($\\Delta_{{\\mathrm{{upper}}}}\\geq w$)",
-               fontsize=6.5, color="#444444", ha="left")
+               fontsize=7.3, color="#444444", ha="left")
     ax_a1.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    ax_a1.set_xticklabels(["L0", "25%", "50%", "75%", "L47"], fontsize=7.6)
+    ax_a1.set_xticklabels(["L0", "25%", "50%", "75%", "L47"], fontsize=8.2)
     ax_a1.set_yticks([0.0, 0.5, 1.0])
     ax_a1.set_ylim(-0.15, 1.24)
     ax_a1.set_ylabel("Cos vs. BPTT")
-    ax_a1.set_title("A1. 48L Mamba-2-1.3B Ind. ($n=3$)", loc="left", fontsize=9.0, pad=4)
+    ax_a1.set_title("A1. 48L Mamba-2-1.3B Induction ($n=3$)", loc="left", fontsize=9.6, pad=5)
     ax_a1.grid(True, linestyle="--", alpha=0.25)
-    ax_a1.legend(loc="lower right", ncol=2, fontsize=6.5, frameon=True, framealpha=0.95,
-                 borderpad=0.18, columnspacing=0.45, handlelength=1.25)
+    ax_a1.legend(loc="lower right", ncol=2, fontsize=7.2, frameon=True, framealpha=0.95,
+                 borderpad=0.22, columnspacing=0.50, handlelength=1.35)
 
     ax_a2 = fig.add_subplot(outer[1, 0])
     ax_a2.axhline(0.0, color="#777777", lw=0.75, linestyle="--", zorder=1)
-    ax_a2.plot(x_rw, rw_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.45, label="0-hop ($\\Xi_t$)")
-    ax_a2.plot(x_rw, rw_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.55, label="TBPTT-$w32$")
-    ax_a2.plot(x_rw, rw_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.55, marker="^", ms=2.6, markevery=2, label="Stitch-$w8$")
-    ax_a2.plot(x_rw, rw_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.0, marker="D", ms=2.7, markevery=2, label="Stitch-$w32$")
+    ax_a2.plot(x_rw, rw_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.55, label="0-hop ($\\Xi_t$)")
+    ax_a2.plot(x_rw, rw_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.65, label="TBPTT-$w32$")
+    ax_a2.plot(x_rw, rw_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.65, marker="^", ms=3.0, markevery=2, label="Stitch-$w8$")
+    ax_a2.plot(x_rw, rw_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=3.1, markevery=2, label="Stitch-$w32$")
     x_l21 = 21.0 / 23.0
-    ax_a2.scatter([x_l21], [rw_m["tbptt_w32"]["min_layer_cos"]], color=C_ORANGE, s=22, zorder=6)
+    ax_a2.scatter([x_l21], [rw_m["tbptt_w32"]["min_layer_cos"]], color=C_ORANGE, s=26, zorder=6)
     ax_a2.annotate(
         f"$w32$ L21: {fmt_num(rw_m['tbptt_w32']['min_layer_cos'],2)}",
         xy=(x_l21, rw_m["tbptt_w32"]["min_layer_cos"]), xytext=(0.45, -0.17),
-        fontsize=6.8, color="#B84A00", fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=0.9),
+        fontsize=7.5, color="#B84A00", fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=0.95),
     )
     ax_a2.text(0.02, 1.07, f"L0 plateau: +{fmt_num(rw_m['stitch_w32']['L0_cos'],2)} (mean +{fmt_num(rw_m['stitch_w32']['all_mean_cos'],2)})",
-               fontsize=6.5, color="#444444", ha="left")
+               fontsize=7.3, color="#444444", ha="left")
     ax_a2.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    ax_a2.set_xticklabels(["L0", "25%", "50%", "75%", "L23"], fontsize=7.6)
+    ax_a2.set_xticklabels(["L0", "25%", "50%", "75%", "L23"], fontsize=8.2)
     ax_a2.set_yticks([0.0, 0.5, 1.0])
     ax_a2.set_ylim(-0.24, 1.24)
     ax_a2.set_xlabel("Relative Layer Depth $\\ell / (L-1)$")
     ax_a2.set_ylabel("Cos vs. BPTT")
-    ax_a2.set_title("A2. 24L RWKV-7-1.5B Ind. ($n=3$)", loc="left", fontsize=9.0, pad=4)
+    ax_a2.set_title("A2. 24L RWKV-7-1.5B Induction ($n=3$)", loc="left", fontsize=9.6, pad=5)
     ax_a2.grid(True, linestyle="--", alpha=0.25)
 
     # --- Column 2 (B1 & B2): 48L 1.3B Live 8k Streaming PPL (Basque matched 1.5e-3 + Reset-2k; English n=6) ---
@@ -1158,121 +1159,124 @@ def make_fig6(
         ("Stitch\n+r2048", eu_st_r2_m, eu_st_r2_hw, C_BLUE, "D", "below"),
     ]
     ax_b1.axvspan(2.5, 5.6, color="#EEF6FC", alpha=0.75, zorder=0)
-    ax_b1.axvline(2.5, color="#557799", lw=0.9, linestyle="--", zorder=1)
+    ax_b1.axvline(2.5, color="#557799", lw=0.95, linestyle="--", zorder=1)
     for idx_i, (lbl, m_v, hw_v, col, mk, pmode) in enumerate(b1_items):
         is_st = "Stitch" in lbl
         ax_b1.errorbar(
             [idx_i], [m_v], yerr=[[hw_v], [hw_v]], fmt=mk, color=col,
-            markersize=5.8 if is_st else 4.9, capsize=2.3, elinewidth=1.25 if is_st else 1.0,
-            markeredgecolor="white", markeredgewidth=0.5, zorder=4,
+            markersize=6.2 if is_st else 5.2, capsize=2.5, elinewidth=1.35 if is_st else 1.05,
+            markeredgecolor="white", markeredgewidth=0.55, zorder=4,
         )
-        y_t = m_v + hw_v + 0.35 if pmode == "above" else m_v - hw_v - 0.40
+        y_t = m_v + hw_v + 0.35 if pmode == "above" else m_v - hw_v - 0.42
         va_t = "bottom" if pmode == "above" else "top"
-        ax_b1.text(idx_i, y_t, fmt_num(m_v, 2), ha="center", va=va_t, fontsize=6.5,
+        ax_b1.text(idx_i, y_t, fmt_num(m_v, 2), ha="center", va=va_t, fontsize=7.3,
                    fontweight="bold" if is_st else "normal", color=C_BLUE if is_st else C_DARK)
-    ax_b1.text(1.0, 32.2, "Un-reset (1.5e-3)", ha="center", fontsize=6.5, color="#444444", fontweight="bold")
-    ax_b1.text(4.0, 32.2, "Reset-2048 (5e-4)", ha="center", fontsize=6.5, color="#004C77", fontweight="bold")
+    ax_b1.text(1.0, 32.3, "Un-reset (1.5e-3)", ha="center", fontsize=7.4, color="#444444", fontweight="bold")
+    ax_b1.text(4.0, 32.3, "Reset-2048 (5e-4)", ha="center", fontsize=7.4, color="#004C77", fontweight="bold")
     ax_b1.set_xticks(range(len(b1_items)))
-    ax_b1.set_xticklabels([x[0] for x in b1_items], fontsize=6.0)
+    ax_b1.set_xticklabels([x[0] for x in b1_items], fontsize=7.2)
     ax_b1.set_xlim(-0.55, 5.55)
-    ax_b1.set_ylim(22.4, 33.4)
+    ax_b1.set_ylim(22.4, 33.5)
     ax_b1.set_yticks([24, 26, 28, 30, 32])
     ax_b1.set_ylabel("Basque 8k PPL ($\\downarrow$)")
-    ax_b1.set_title("B1. 1.3B Basque 8k ($n=10$, 95% CI)", loc="left", fontsize=9.0, pad=4)
+    ax_b1.set_title("B1. 1.3B Basque 8k ($n=10$, 95% CI)", loc="left", fontsize=9.6, pad=5)
     ax_b1.grid(True, axis="y", linestyle="--", alpha=0.25)
 
     ax_b2 = fig.add_subplot(outer[1, 1])
     en_arms = s_en_ckpt["part2_english_technical_streaming"]["held_out_evaluation"]["arms"]
     en_st_docs = g2b_fair["part_b_english_8k"]["docs"]
-    en_st_ov_m, en_st_ov_hw = _t_ci95_half([r["overall_ppl"] for r in en_st_docs])
-    en_st_q4_m, en_st_q4_hw = _t_ci95_half([r["q4_ppl"] for r in en_st_docs])
+    en_st_ov_m, _ = _t_ci95_half([r["overall_ppl"] for r in en_st_docs])
+    en_st_q4_m, _ = _t_ci95_half([r["q4_ppl"] for r in en_st_docs])
 
     en_0h_ov_m = en_arms["rightlora_xi"]["overall_ppl"]["mean"]
-    en_0h_ov_hw = ci_half_from_stat(en_arms["rightlora_xi"]["overall_ppl"])[1]
     en_w32_ov_m = en_arms["tbptt_w32"]["overall_ppl"]["mean"]
-    en_w32_ov_hw = ci_half_from_stat(en_arms["tbptt_w32"]["overall_ppl"])[1]
-
     en_0h_q4_m = en_arms["rightlora_xi"]["q4_ppl"]["mean"]
-    en_0h_q4_hw = ci_half_from_stat(en_arms["rightlora_xi"]["q4_ppl"])[1]
     en_w32_q4_m = en_arms["tbptt_w32"]["q4_ppl"]["mean"]
-    en_w32_q4_hw = ci_half_from_stat(en_arms["tbptt_w32"]["q4_ppl"])[1]
 
     xb2 = np.array([0.0, 1.0])
     wb2 = 0.25
     ax_b2.bar(xb2 - wb2, [en_0h_ov_m, en_0h_q4_m], width=wb2 * 0.90, color=C_SKY, edgecolor="white", label="0-hop ($\\Xi_t$)")
     ax_b2.bar(xb2, [en_w32_ov_m, en_w32_q4_m], width=wb2 * 0.90, color=C_ORANGE, edgecolor="white", label="TBPTT-$w32$")
     ax_b2.bar(xb2 + wb2, [en_st_ov_m, en_st_q4_m], width=wb2 * 0.90, color=C_BLUE, edgecolor="white", label="Stitch-$w32$")
-    # Plot crisp mean labels cleanly above bars (note wide n=6 cross-domain SD: code vs arXiv)
     bar_labels = [
         (0.0 - wb2, en_0h_ov_m, False), (0.0, en_w32_ov_m, False), (0.0 + wb2, en_st_ov_m, True),
         (1.0 - wb2, en_0h_q4_m, False), (1.0, en_w32_q4_m, False), (1.0 + wb2, en_st_q4_m, True),
     ]
     for bx, bv, is_b in bar_labels:
-        ax_b2.text(bx, bv + 0.18, fmt_num(bv, 2), ha="center", va="bottom", fontsize=6.7,
+        ax_b2.text(bx, bv + 0.18, fmt_num(bv, 2), ha="center", va="bottom", fontsize=7.4,
                    fontweight="bold" if is_b else "normal", color=C_BLUE if is_b else C_DARK)
     ax_b2.text(0.0, 11.95, "5/6 vs $w32$\n(n.s., $p_{\\mathrm{Holm}}{=}0.060$)", ha="center", va="bottom",
-               fontsize=5.8, color="#333333", linespacing=1.12)
+               fontsize=6.7, color="#333333", linespacing=1.15)
     ax_b2.text(1.0, 11.20, "6/6 vs $w32$ ($p_{\\mathrm{Holm}}{=}0.0095$)\n4/6 vs 0-hop (n.s.)", ha="center", va="bottom",
-               fontsize=5.7, color="#004C77", fontweight="bold", linespacing=1.12)
+               fontsize=6.6, color="#004C77", fontweight="bold", linespacing=1.15)
     ax_b2.set_xticks(xb2)
-    ax_b2.set_xticklabels(["Overall PPL\n(Frz: 34.2)", "Q4 PPL\n(Frz: 188.2)"], fontsize=7.6)
-    ax_b2.set_ylim(0.0, 17.2)
+    ax_b2.set_xticklabels(["Overall PPL\n(Frz: 34.2)", "Q4 PPL\n(Frz: 188.2)"], fontsize=8.2)
+    ax_b2.set_ylim(0.0, 17.5)
     ax_b2.set_yticks([0, 4, 8, 12, 16])
     ax_b2.set_xlabel("English Technical / Code Metric")
     ax_b2.set_ylabel("English 8k PPL ($\\downarrow$)")
-    ax_b2.set_title("B2. 1.3B English 8k ($n=6$, 3.18 GiB)", loc="left", fontsize=9.0, pad=4)
+    ax_b2.set_title("B2. 1.3B English 8k ($n=6$, 3.18 GiB)", loc="left", fontsize=9.6, pad=5)
     ax_b2.grid(True, axis="y", linestyle="--", alpha=0.25)
-    ax_b2.legend(loc="upper center", ncol=3, fontsize=5.9, frameon=True, framealpha=0.95,
-                 borderpad=0.16, columnspacing=0.38, handlelength=0.95, handletextpad=0.22)
+    ax_b2.legend(loc="upper center", ncol=3, fontsize=6.9, frameon=True, framealpha=0.95,
+                 borderpad=0.20, columnspacing=0.45, handlelength=1.10, handletextpad=0.25)
 
-    # --- Column 3 (C1 & C2): Exploratory 65,536-Token 4-Segment Stress Test (Early-2k vs WT2 4k) ---
+    save_fig(fig, "fig6_stitch")
+
+
+def make_fig7_64k(g3: Dict[str, Any]) -> None:
+    """Emit standalone Appendix C fig7_64k_exploratory.{pdf,png} (n=2 disjoint 65,536-tok streams)."""
+    fig = plt.figure(figsize=(8.2, 3.35))
+    outer = GridSpec(1, 2, wspace=0.28)
+
     arm_style_64k = [
-        ("frozen_64k", "Frozen", C_GREY, "X", 54),
-        ("rightlora_0hop_5e4_64k", "0-hop", C_SKY, "o", 44),
-        ("tbptt_w32_5e4_64k", "TBPTT-$w32$", C_ORANGE, "^", 46),
-        ("stitch_w32_5e4_64k", "Stitch-$w32$", C_TEAL, "s", 46),
-        ("stitch_fisher_orth_1p5e3_64k", "Stitch+DF\n(1.5e-3, 3$\\times$ LR)", C_BLUE, "D", 60),
+        ("frozen_64k", "Frozen", C_GREY, "X", 58),
+        ("rightlora_0hop_5e4_64k", "0-hop", C_SKY, "o", 48),
+        ("tbptt_w32_5e4_64k", "TBPTT-$w32$", C_ORANGE, "^", 50),
+        ("stitch_w32_5e4_64k", "Stitch-$w32$", C_TEAL, "s", 50),
+        ("stitch_fisher_orth_1p5e3_64k", "Stitch+DF\n(1.5e-3, 3$\\times$ LR)", C_BLUE, "D", 64),
     ]
 
-    def plot_exploratory_64k(ax: plt.Axes, arms_d: Dict[str, Any], title_s: str, y_lim: Tuple[float, float], y_ticks: List[float],
-                             offsets: Dict[str, Tuple[float, float, str]], show_xlabel: bool) -> None:
+    def plot_exploratory_64k(
+        ax: plt.Axes,
+        arms_d: Dict[str, Any],
+        title_s: str,
+        y_lim: Tuple[float, float],
+        y_ticks: List[float],
+        offsets: Dict[str, Tuple[float, float, str]],
+    ) -> None:
         frz_wt2 = arms_d["frozen_64k"]["post_reset_eval"]["wikitext2_4k"]["ppl"]
         ax.axvspan(9.45, frz_wt2, color="#EAF7F0", alpha=0.70, zorder=0)
-        ax.axvline(frz_wt2, color="#2D7A4D", lw=1.0, linestyle="--", zorder=1)
+        ax.axvline(frz_wt2, color="#2D7A4D", lw=1.05, linestyle="--", zorder=1)
         for ak, lbl, col, mk, sz in arm_style_64k:
             pr = arms_d[ak]["post_reset_eval"]
             wx = pr["wikitext2_4k"]["ppl"]
             ey = pr["early_stream_2k"]["ppl"]
-            ax.scatter([wx], [ey], color=col, marker=mk, s=sz, edgecolor="white", linewidth=0.65, zorder=5)
+            ax.scatter([wx], [ey], color=col, marker=mk, s=sz, edgecolor="white", linewidth=0.7, zorder=5)
             dx, dy, ha_s = offsets[ak]
-            txt_kw = dict(ha=ha_s, va="center", fontsize=6.1 if "fisher" in ak else 6.4,
-                          fontweight="bold" if "fisher" in ak else "normal",
-                          color=C_BLUE if "fisher" in ak else C_DARK)
             if "fisher" in ak:
                 ax.annotate(
                     lbl, xy=(wx, ey), xytext=(wx + dx, ey + dy),
-                    ha=ha_s, va="center", fontsize=6.1, fontweight="bold", color=C_BLUE,
-                    linespacing=1.08,
-                    bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#9CC4E4", lw=0.55, alpha=0.95),
-                    arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.85, shrinkA=2, shrinkB=4),
+                    ha=ha_s, va="center", fontsize=7.3, fontweight="bold", color=C_BLUE,
+                    linespacing=1.12,
+                    bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#9CC4E4", lw=0.65, alpha=0.95),
+                    arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.95, shrinkA=2, shrinkB=4),
                 )
             else:
-                ax.text(wx + dx, ey + dy, lbl, **txt_kw)
-        ax.text(9.67, y_lim[1] - 0.07 * (y_lim[1] - y_lim[0]), "$\\leq$ Frozen\nWT2 (4k)", ha="center", va="top",
-                fontsize=6.0, color="#1F623A", fontweight="bold")
+                ax.text(wx + dx, ey + dy, lbl, ha=ha_s, va="center", fontsize=7.5, color=C_DARK)
+        ax.text(9.67, y_lim[1] - 0.06 * (y_lim[1] - y_lim[0]), "$\\leq$ Frozen\nWT2 (4k)", ha="center", va="top",
+                fontsize=7.2, color="#1F623A", fontweight="bold")
         ax.set_xlim(9.45, 11.15)
         ax.set_xticks([9.5, 10.0, 10.5, 11.0])
         ax.set_ylim(*y_lim)
         ax.set_yticks(y_ticks)
-        if show_xlabel:
-            ax.set_xlabel("WikiText-2 4k PPL ($\\downarrow$)")
-        ax.set_ylabel("Early-2k PPL ($\\downarrow$)")
-        ax.set_title(title_s, loc="left", fontsize=8.6, pad=4)
+        ax.set_xlabel("WikiText-2 4k PPL ($\\downarrow$)")
+        ax.set_ylabel("Post-Reset Early-2k PPL ($\\downarrow$)")
+        ax.set_title(title_s, loc="left", fontsize=9.6, pad=5)
         ax.grid(True, linestyle="--", alpha=0.25)
 
-    ax_c1 = fig.add_subplot(outer[0, 2])
+    ax_c1 = fig.add_subplot(outer[0, 0])
     plot_exploratory_64k(
-        ax_c1, g3["arms"], "C1. 64k Stream 1 (ungated 5e-4)", (2.58, 3.92), [2.8, 3.2, 3.6],
+        ax_c1, g3["arms"], "A. 64k Stream 1 (ungated arms at 5e-4)", (2.58, 3.92), [2.8, 3.2, 3.6],
         offsets={
             "frozen_64k": (0.05, 0.02, "left"),
             "rightlora_0hop_5e4_64k": (-0.05, 0.11, "right"),
@@ -1280,12 +1284,11 @@ def make_fig6(
             "stitch_w32_5e4_64k": (-0.05, -0.10, "right"),
             "stitch_fisher_orth_1p5e3_64k": (0.14, 0.34, "left"),
         },
-        show_xlabel=False,
     )
 
-    ax_c2 = fig.add_subplot(outer[1, 2])
+    ax_c2 = fig.add_subplot(outer[0, 1])
     plot_exploratory_64k(
-        ax_c2, g3["stream2_disjoint"]["arms"], "C2. 64k Stream 2 (ungated 5e-4)", (4.45, 7.95), [5.0, 6.0, 7.0],
+        ax_c2, g3["stream2_disjoint"]["arms"], "B. 64k Stream 2 (ungated arms at 5e-4)", (4.45, 7.95), [5.0, 6.0, 7.0],
         offsets={
             "frozen_64k": (0.05, 0.04, "left"),
             "rightlora_0hop_5e4_64k": (-0.06, 0.30, "right"),
@@ -1293,10 +1296,9 @@ def make_fig6(
             "stitch_w32_5e4_64k": (0.05, -0.18, "left"),
             "stitch_fisher_orth_1p5e3_64k": (0.27, 1.18, "left"),
         },
-        show_xlabel=True,
     )
 
-    save_fig(fig, "fig6_stitch_and_64k")
+    save_fig(fig, "fig7_64k_exploratory")
 
 
 # ==============================================================================
@@ -2369,7 +2371,7 @@ def make_tab_ood8k_130m_and_1b_gpu(
         "Top (24L 130M un-reset Basque, unified 5-way Holm): RightLoRA beats all 5 baselines including TBPTT-$w32$ (GPU fp32 verified $1.01\\times 10^{-5}$ vs.\\ CPU \\texttt{eu\\_01}, $\\mathrm{lr}=10^{-3}$) in pre-collapse Q1 (10/10, $p_{\\text{Holm}}=5.30\\times 10^{-5}$) and H1 (9/10, $p_{\\text{Holm}}=0.00397$), and beats Frozen, Frozen+r2048, $d{=}0$, and $w4$ overall (10/10); TBPTT-$w32$ beats un-reset RightLoRA on H2/Q4 (10/10, $p_{\\text{Holm}}\\le 4.41\\times 10^{-4}$) and overall (9/10, $89.18$ vs.\\ $93.52$ PPL) during state-stuffing collapse via cross-layer backprop at $O(w)$ memory. "
         "Middle-top (48L 1.3B un-reset Basque, unified 6-way Holm): Frozen collapses near 3k tokens; un-reset adapting arms repair collapse (paying a $+0.0486$-nat Q1 transient vs.\\ Frozen, $p_{\\text{Holm}}=0.003383$), where RightLoRA beats $d{=}0$ (10/10), $w4$ (9/10; two-pass implementation inflates $w4$ runtime/VRAM), non-overlapping $w128$ (10/10, $4\\times$ fewer updates: 64 vs.\\ 256 steps), and SVD-$B_r$ (10/10), while tying $w32$ ($p_t=0.140$). "
         "Middle-bottom (48L 1.3B collapse-free reset-every-2048 Basque, unified 4-way Holm): Q1 ($0\\text{--}2047$) ends where the first reset fires (Frozen Q1 $= 3.3304$ either way); removing post-3k Q2--Q4 collapse shifts the dev-optimal LR down $4\\times$ ($5\\times 10^{-4}$ vs.\\ $2\\times 10^{-3}$), eliminating the $2\\times 10^{-3}$ Q1 overshoot (9/10 improve vs.\\ Frozen, $p_t=0.0058$). RightLoRA+r2048 ($25.92$ PPL) beats Frozen+r2048, $d{=}0$+r2048, and TBPTT-$w32$+r2048 ($26.23$ PPL, $555$ tok/s uncontended) on 10/10 articles overall ($p_{\\text{Holm}}=1.75\\times 10^{-4}$, $p_{w,\\text{Holm}}=0.00781$) and H2 (10/10, $p_{\\text{Holm}}=2.22\\times 10^{-4}$) in $48$ MiB less VRAM. "
-        "Bottom (48L 1.3B English $n=6$, 4-way Holm): TBPTT-$w32$ attains the lowest overall NLL (5/6 wins vs.\\ 0-hop RightLoRA, n.s., $p_{\\text{Holm}}=0.452$); 0-hop RightLoRA recovers Q4 drift vs.\\ Frozen ($p_{\\text{Holm}}=0.0224$, 6/6) and leads $d{=}0$ in Q4 on 6/6 files ($p_{\\text{Holm}}=0.310$, $p_{w,\\text{Holm}}=0.125$). Boundary-stitched \\texttt{RightLoRA-Stitch-}$w32$ comparisons appear in Table~\\ref{tab:stitch_and_64k}.}\n"
+        "Bottom (48L 1.3B English $n=6$, 4-way Holm): TBPTT-$w32$ attains the lowest overall NLL (5/6 wins vs.\\ 0-hop RightLoRA, n.s., $p_{\\text{Holm}}=0.452$); 0-hop RightLoRA recovers Q4 drift vs.\\ Frozen ($p_{\\text{Holm}}=0.0224$, 6/6) and leads $d{=}0$ in Q4 on 6/6 files ($p_{\\text{Holm}}=0.310$, $p_{w,\\text{Holm}}=0.125$). Boundary-stitched \\texttt{RightLoRA-Stitch-}$w32$ comparisons appear in Table~\\ref{tab:stitch}.}\n"
         "\\label{tab:ood8k_results}\n"
         "\\resizebox{\\textwidth}{!}{%\n"
         "\\begin{tabular}{@{}lcccccr@{}}\n\\toprule\n"
@@ -2581,18 +2583,16 @@ def make_tab_stitch_and_64k(
     lad = g2b["part2_1b"]["vram_ladder_stitch_w32"]
     tex14 = (
         "\\begin{table}[htbp]\n\\centering\\renewcommand{\\arraystretch}{0.89}\\setlength{\\tabcolsep}{3.5pt}\n"
-        "\\caption{RightLoRA-Stitch-$w$ induction alignment, live 8k streaming (AMD RX 7900 XTX), and exploratory 65,536-token continual stress test. "
+        "\\caption{RightLoRA-Stitch-$w$ induction alignment and live 8k streaming (AMD RX 7900 XTX). "
         "Top ($n=3$ seeds 51001--51003, 64-tok distractor): Early-L (25\\%) is the mean cosine over the earliest quarter of layers, and NormR is mean per-layer $\\|\\hat{g}^{(\\ell)}\\|_2 / \\|g^{(\\ell),\\mathrm{BPTT}}\\|_2$. "
         "Minor 0-hop baseline shifts vs.\\ Section~\\ref{sec:test3a} reflect $n=3$ GPU fp32 (130M) and GPU bf16/fp32 (RWKV-7) vs.\\ CPU fp32 ($n=5$ at 130M). "
         "\\texttt{Stitch-}$w$ lifts alignment across all three models while L0 plateaus at $+0.4531 / +0.2527$ where lag $\\Delta_{\\mathrm{upper}} \\ge w$ (Proposition~\\ref{prop:stitch_w}). "
-        f"Middle (8k streaming, flat VRAM $T=128\\to 8{{,}}192$: ${fmt_comma(lad['128']['peak_alloc_mib'],2)}\\to {fmt_comma(lad['8192']['peak_alloc_mib'],2)}$ MiB): "
+        f"Bottom (8k streaming, flat VRAM $T=128\\to 8{{,}}192$: ${fmt_comma(lad['128']['peak_alloc_mib'],2)}\\to {fmt_comma(lad['8192']['peak_alloc_mib'],2)}$ MiB): "
         "Section~\\ref{sec:test3b2}--\\ref{sec:english_1b} baselines (130M $93.52 / 89.18$; 1.3B 2.0e-3 $28.88 / 28.47$; Reset-2048 $25.92 / 26.23$; English $10.55 / 9.89$) are in Table~\\ref{tab:ood8k_results}. "
         "Basque $p_{\\text{Holm}}$ values are 2-way Holm-adjusted paired $t$-tests (2-way Wilcoxon $p_{w,\\text{Holm}}$: 130M $0.00391 / 0.695$, Q4 vs.\\ $w32$ $p_w=0.0195$; 1.3B 1.5e-3 $0.00391 / 0.00586$; 2.0e-3 $0.00391 / 0.131$; Reset-2048 $0.0195 / 0.00391$). "
         "English $p_{\\text{Holm}}$ values are 3-way Holm (vs.\\ Frozen $0.0412$ overall; $p_w=0.0625$ overall vs.\\ 0-hop/$w32$; Q4 vs.\\ $w32$ $p_{w,\\text{Holm}}=0.0938$; 5-way Holm matching Table~\\ref{tab:ood8k_results} gives $0.0687$ Frozen and $0.117$ 0-hop/$w32$ overall, $0.0158$ Q4 vs.\\ $w32$). "
-        "$^\\dagger$GPU-contended/throttled run (uncontended TBPTT-$w32$ runs at $541\\text{--}571$ tok/s, Table~\\ref{tab:ood8k_results}). "
-        "Bottom (exploratory $n=2$ disjoint 65,536-tok 4-segment streams, 2,048 updates, hard state reset eval: Early-2k is opening 2,048 tokens after 63,488 intervening tokens; WT2 is WikiText-2 4k; EM is verbatim needle exact match): "
-        "matched-LR \\texttt{Stitch-}$w32$ attains lowest streaming PPL ($6.24 / 5.64$), while exploratory \\texttt{DiagFisher} (Remark~\\ref{rem:diag_fisher}, $\\gamma_{\\mathrm{F}}=2.0$) uses $3\\times$ nominal LR ($1.5\\times 10^{-3}$, final $\\|A_r\\|_F=56.45 / 57.43$ vs.\\ $31.17 / 31.48$; $+12.1$ MiB peak VRAM on S1 with transient \\texttt{prev\\_A}; S2 pre-allocated \\texttt{fisher\\_r8} adding $+6.0$ MiB to baselines) and is calibrated on WikiText-2 valid; see Section~\\ref{sec:stitch_and_64k} for the matched-LR 32k trade-off and $0\\text{--}10\\%$ $1\\times/5\\times$ needle EM caveat.}\n"
-        "\\label{tab:stitch_and_64k}\n"
+        "$^\\dagger$GPU-contended/throttled run (uncontended TBPTT-$w32$ runs at $541\\text{--}571$ tok/s, Table~\\ref{tab:ood8k_results}).}\n"
+        "\\label{tab:stitch}\n"
         "\\resizebox{\\textwidth}{!}{%\n"
         "\\begin{tabular}{@{}lcccccr@{}}\n\\toprule\n"
         "\\multicolumn{7}{l}{\\textbf{Pretrained Induction Gradient Alignment (64-Tok Distractor, $n=3$ Seeds 51001--51003, $r=8$)}} \\\\\n"
@@ -2600,12 +2600,23 @@ def make_tab_stitch_and_64k(
         "\\midrule\n" + "\n".join(b1_rows) + "\n\\midrule\n"
         "\\multicolumn{7}{l}{\\textbf{Live 8,192-Token Streaming with RightLoRA-Stitch-$w32$ (RX 7900 XTX, $C{=}32$, $n{=}10$ Basque / $n{=}6$ Eng.)}} \\\\\n"
         "Suite \\& Arm (LR) & NLL & PPL $\\downarrow$ & Q4 PPL $\\downarrow$ & tok/s / MiB & vs.\\ 0-hop ($p_{\\text{Holm}}$) & vs.\\ TBPTT-$w32$ ($p_{\\text{Holm}}$) \\\\\n"
-        "\\midrule\n" + "\n".join(b2_rows) + "\n\\midrule\n"
-        "\\multicolumn{7}{l}{\\textbf{65,536-Token 4-Segment Multi-Domain Stress Test (Exploratory, $n{=}2$; Stream 1 / Stream 2, Hard State Reset Eval)}} \\\\\n"
+        "\\midrule\n" + "\n".join(b2_rows) + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table}\n"
+    )
+    write_tex("tab14_stitch.tex", tex14)
+
+    tex15 = (
+        "\\begin{table}[htbp]\n\\centering\\renewcommand{\\arraystretch}{0.92}\\setlength{\\tabcolsep}{4.0pt}\n"
+        "\\caption{Exploratory 65,536-token four-segment multi-domain continual stress test ($n=2$ disjoint streams, 2,048 Adam updates, hard state reset evaluation on 48L Mamba-2-1.3B; Stream~1 / Stream~2). "
+        "Early-2k is the opening 2,048 tokens evaluated after 63,488 intervening tokens; WT2 is WikiText-2 4k test PPL; $1\\times/5\\times$ EM is post-reset verbatim needle exact match. "
+        "Matched-LR \\texttt{Stitch-}$w32$ attains the lowest streaming PPL ($6.24 / 5.64$). "
+        "Exploratory \\texttt{DiagFisher} (Remark~\\ref{rem:diag_fisher}, $\\gamma_{\\mathrm{F}}=2.0$) uses $3\\times$ higher nominal LR ($1.5\\times 10^{-3}$, final $\\|A_r\\|_F=56.45 / 57.43$ vs.\\ $31.17 / 31.48$; $+12.1$ MiB peak VRAM on Stream~1 with transient pre-step $A_r$ snapshot; Stream~2 pre-allocated the $6.0$ MiB Fisher buffer, adding $+6.0$ MiB to baselines) and is calibrated on WikiText-2 validation; see Appendix~\\ref{app:64k_stress} for the matched-LR 32k retention-vs.-stability trade-off and $0\\text{--}10\\%$ $1\\times/5\\times$ needle EM caveat.}\n"
+        "\\label{tab:64k_exploratory}\n"
+        "\\resizebox{\\textwidth}{!}{%\n"
+        "\\begin{tabular}{@{}lcccccr@{}}\n\\toprule\n"
         "Arm (LR) & Stream PPL $\\downarrow$ & Early-2k PPL $\\downarrow$ & WT2 4k PPL $\\downarrow$ & 1$\\times$/5$\\times$ EM & Peak VRAM (MiB) & Speed (tok/s) \\\\\n"
         "\\midrule\n" + "\n".join(b3_rows) + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table}\n"
     )
-    write_tex("tab14_stitch_and_64k.tex", tex14)
+    write_tex("tab15_64k_exploratory.tex", tex15)
 
 
 def main() -> None:
@@ -2635,7 +2646,8 @@ def main() -> None:
     make_fig3(s2)
     make_fig4(s3)
     make_fig5(s1b, s_ood, s_gpu_chunk, s_gpu_1b, s_en_ckpt, s_r2, s_r3)
-    make_fig6(g2a, g2b, g2b_fair, g3, s_en_ckpt, s_r2, s_r3)
+    make_fig6(g2a, g2b, g2b_fair, s_en_ckpt, s_r2, s_r3)
+    make_fig7_64k(g3)
 
     make_tab_prior_art()
     make_tab_suite1(s1, r1_ctrl)
@@ -2648,7 +2660,7 @@ def main() -> None:
     make_tab_ood8k_130m_and_1b_gpu(s_ood, s_gpu_1b, s_en_ckpt, s_r2, s_r3)
     make_tab_stitch_and_64k(g2a, g2b, g2b_fair, g3, s_ood, s_gpu_1b, s_en_ckpt, s_r2, s_r3)
 
-    print("Generated 6 PDF/PNG figures and all 13 LaTeX tables cleanly into paper_v8/.")
+    print("Generated 7 PDF/PNG figures and all 14 LaTeX tables cleanly into paper_v8/.")
 
 
 if __name__ == "__main__":

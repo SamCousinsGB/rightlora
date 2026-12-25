@@ -238,14 +238,13 @@
         }
       ]
     },
-    "fig6_stitch_and_64k": {
-      "pdf": "paper_v8/figures/fig6_stitch_and_64k.pdf",
-      "png": "paper_v8/figures/fig6_stitch_and_64k.png",
+    "fig6_stitch": {
+      "pdf": "paper_v8/figures/fig6_stitch.pdf",
+      "png": "paper_v8/figures/fig6_stitch.png",
       "logs": [
         "results/p3_gate2a_exact_paper2_induction.json",
         "results/p3_gate2b_basque8k_stitch_gpu.json",
-        "results/p3_gate2b_fair_controls_and_en8k.json",
-        "results/p3_shota_gate3_64k.json"
+        "results/p3_gate2b_fair_controls_and_en8k.json"
       ],
       "source_keys": [
         {
@@ -267,7 +266,16 @@
         {
           "log": "results/p3_gate2b_fair_controls_and_en8k.json",
           "key": "part_b_english_8k"
-        },
+        }
+      ]
+    },
+    "fig7_64k_exploratory": {
+      "pdf": "paper_v8/figures/fig7_64k_exploratory.pdf",
+      "png": "paper_v8/figures/fig7_64k_exploratory.png",
+      "logs": [
+        "results/p3_shota_gate3_64k.json"
+      ],
+      "source_keys": [
         {
           "log": "results/p3_shota_gate3_64k.json",
           "key": "arms/stitch_fisher_orth_1p5e3_64k/post_reset_eval"
@@ -517,15 +525,13 @@
         }
       ]
     },
-    "tab:stitch_and_64k": {
-      "tex": "paper_v8/tables/tab14_stitch_and_64k.tex",
+    "tab:stitch": {
+      "tex": "paper_v8/tables/tab14_stitch.tex",
       "logs": [
         "results/v8_stitch_unit_checks.json",
         "results/p3_gate2a_exact_paper2_induction.json",
         "results/p3_gate2b_basque8k_stitch_gpu.json",
-        "results/p3_gate2b_fair_controls_and_en8k.json",
-        "results/p3_shota_gate2_32k.json",
-        "results/p3_shota_gate3_64k.json"
+        "results/p3_gate2b_fair_controls_and_en8k.json"
       ],
       "source_keys": [
         {
@@ -559,7 +565,16 @@
         {
           "log": "results/p3_gate2b_fair_controls_and_en8k.json",
           "key": "part_b_english_8k"
-        },
+        }
+      ]
+    },
+    "tab:64k_exploratory": {
+      "tex": "paper_v8/tables/tab15_64k_exploratory.tex",
+      "logs": [
+        "results/p3_shota_gate2_32k.json",
+        "results/p3_shota_gate3_64k.json"
+      ],
+      "source_keys": [
         {
           "log": "results/p3_shota_gate2_32k.json",
           "key": "arms/stitch_w32_1p5e3_ckpt16k/post_reset_eval"

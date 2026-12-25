@@ -1,0 +1,5654 @@
+{
+  "device": "AMD Radeon RX 7900 XTX",
+  "T_stream": 65536,
+  "domains": [
+    "linux_sched_core.c",
+    "linux_mm_memory.c",
+    "arxiv_2501_12948.tex",
+    "cpython_decimal.py"
+  ],
+  "arms": {
+    "frozen_64k": {
+      "arm": "frozen",
+      "T": 65536,
+      "lr": 0.0,
+      "overall_nll": 4.55512,
+      "overall_ppl": 95.119,
+      "h1_nll": 3.01994,
+      "h2_nll": 6.09031,
+      "q_nlls": [
+        2.67972,
+        3.36016,
+        5.53616,
+        6.64446
+      ],
+      "q4_ppl": 768.513,
+      "octile_nlls": [
+        2.1203,
+        3.2391,
+        2.574,
+        4.1463,
+        5.0915,
+        5.9808,
+        6.2124,
+        7.0765
+      ],
+      "wall_s": 39.64,
+      "tok_s": 1653.1,
+      "peak_alloc_mib": 2758.52,
+      "peak_res_mib": 2794.0,
+      "finite": true,
+      "norm_trace": [],
+      "cons_stats": {
+        "chunks_triggered": 0,
+        "total_chunks": 2048,
+        "chunk_trigger_pct": 0.0,
+        "tokens_triggered": 0,
+        "token_trigger_pct": 0.0
+      },
+      "checkpoints": {},
+      "post_reset_eval": {
+        "single_1x_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.7507,
+            "mean_first_prob": 0.01142,
+            "median_first_rank": 326.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.79848,
+                "first_prob": 3e-06,
+                "first_rank": 7291,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.2343,
+                "first_prob": 0.000506,
+                "first_rank": 300,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.21693,
+                "first_prob": 0.000493,
+                "first_rank": 352,
+                "pred_first_id": 2516,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.14099,
+                "first_prob": 0.000182,
+                "first_rank": 83,
+                "pred_first_id": 11914,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.26272,
+                "first_prob": 0.001548,
+                "first_rank": 41,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.87126,
+                "first_prob": 0.002819,
+                "first_rank": 38,
+                "pred_first_id": 253,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.40977,
+                "first_prob": 8.2e-05,
+                "first_rank": 674,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 0.79341,
+                "first_prob": 0.108453,
+                "first_rank": 2,
+                "pred_first_id": 6244,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.73645,
+                "first_prob": 7.7e-05,
+                "first_rank": 1022,
+                "pred_first_id": 247,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.04226,
+                "first_prob": 2e-06,
+                "first_rank": 12885,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.6726,
+            "mean_first_prob": 0.00551,
+            "median_first_rank": 186.5,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.12507,
+                "first_prob": 1e-06,
+                "first_rank": 8723,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.99433,
+                "first_prob": 0.001276,
+                "first_rank": 168,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.60272,
+                "first_prob": 0.000221,
+                "first_rank": 693,
+                "pred_first_id": 7993,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.12814,
+                "first_prob": 0.000107,
+                "first_rank": 168,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.3003,
+                "first_prob": 0.001223,
+                "first_rank": 30,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.44742,
+                "first_prob": 0.011709,
+                "first_rank": 11,
+                "pred_first_id": 13,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.11648,
+                "first_prob": 0.00011,
+                "first_rank": 602,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.1108,
+                "first_prob": 0.040046,
+                "first_rank": 3,
+                "pred_first_id": 5449,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.85445,
+                "first_prob": 0.000452,
+                "first_rank": 205,
+                "pred_first_id": 273,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.04668,
+                "first_prob": 0.0,
+                "first_rank": 15685,
+                "pred_first_id": 15,
+                "tgt_first_id": 32752
+              }
+            ]
+          }
+        },
+        "early_multi_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 6.8103,
+            "mean_first_prob": 0.00608,
+            "median_first_rank": 1495.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.97066,
+                "first_prob": 2e-06,
+                "first_rank": 9294,
+                "pred_first_id": 253,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.61879,
+                "first_prob": 0.000252,
+                "first_rank": 816,
+                "pred_first_id": 611,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.66658,
+                "first_prob": 9e-06,
+                "first_rank": 4441,
+                "pred_first_id": 1925,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.57344,
+                "first_prob": 0.000807,
+                "first_rank": 175,
+                "pred_first_id": 1024,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.97352,
+                "first_prob": 5.2e-05,
+                "first_rank": 2395,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.24846,
+                "first_prob": 0.000262,
+                "first_rank": 340,
+                "pred_first_id": 23048,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.29522,
+                "first_prob": 5.5e-05,
+                "first_rank": 2174,
+                "pred_first_id": 611,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.17917,
+                "first_prob": 0.04162,
+                "first_rank": 2,
+                "pred_first_id": 30327,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 13.61031,
+                "first_prob": 1e-06,
+                "first_rank": 9440,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.96704,
+                "first_prob": 0.017774,
+                "first_rank": 6,
+                "pred_first_id": 7202,
+                "tgt_first_id": 1283
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 6.5587,
+            "mean_first_prob": 0.01581,
+            "median_first_rank": 1493.0,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.51713,
+                "first_prob": 1e-06,
+                "first_rank": 15340,
+                "pred_first_id": 281,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.43815,
+                "first_prob": 7.1e-05,
+                "first_rank": 1456,
+                "pred_first_id": 5119,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.6639,
+                "first_prob": 9e-06,
+                "first_rank": 3833,
+                "pred_first_id": 22921,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.68997,
+                "first_prob": 0.005421,
+                "first_rank": 18,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.67793,
+                "first_prob": 9.5e-05,
+                "first_rank": 1530,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.71016,
+                "first_prob": 6.1e-05,
+                "first_rank": 1053,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.53246,
+                "first_prob": 1.9e-05,
+                "first_rank": 2544,
+                "pred_first_id": 187,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.29414,
+                "first_prob": 0.100848,
+                "first_rank": 1,
+                "pred_first_id": 9711,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.56191,
+                "first_prob": 4e-06,
+                "first_rank": 5542,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.50152,
+                "first_prob": 0.051603,
+                "first_rank": 3,
+                "pred_first_id": 273,
+                "tgt_first_id": 1283
+              }
+            ]
+          }
+        },
+        "early_stream_2k": {
+          "nll": 1.31018,
+          "ppl": 3.707
+        },
+        "wikitext2_4k": {
+          "nll": 2.29161,
+          "ppl": 9.891
+        }
+      }
+    },
+    "rightlora_0hop_5e4_64k": {
+      "arm": "rightlora_0hop",
+      "T": 65536,
+      "lr": 0.0005,
+      "overall_nll": 1.89423,
+      "overall_ppl": 6.647,
+      "h1_nll": 1.56686,
+      "h2_nll": 2.22161,
+      "q_nlls": [
+        1.68562,
+        1.44809,
+        2.28797,
+        2.15524
+      ],
+      "q4_ppl": 8.63,
+      "octile_nlls": [
+        1.7229,
+        1.6483,
+        1.4,
+        1.4962,
+        2.1286,
+        2.4474,
+        2.424,
+        1.8865
+      ],
+      "wall_s": 112.11,
+      "tok_s": 584.5,
+      "peak_alloc_mib": 3189.87,
+      "peak_res_mib": 3242.0,
+      "finite": true,
+      "norm_trace": [
+        {
+          "tok": 4096,
+          "max_abs_A": 0.03686,
+          "frob_A": 7.0531
+        },
+        {
+          "tok": 8192,
+          "max_abs_A": 0.06071,
+          "frob_A": 11.7391
+        },
+        {
+          "tok": 12288,
+          "max_abs_A": 0.07913,
+          "frob_A": 14.3125
+        },
+        {
+          "tok": 16384,
+          "max_abs_A": 0.09054,
+          "frob_A": 16.2715
+        },
+        {
+          "tok": 20480,
+          "max_abs_A": 0.09148,
+          "frob_A": 17.8915
+        },
+        {
+          "tok": 24576,
+          "max_abs_A": 0.09523,
+          "frob_A": 19.1278
+        },
+        {
+          "tok": 28672,
+          "max_abs_A": 0.11448,
+          "frob_A": 20.8164
+        },
+        {
+          "tok": 32768,
+          "max_abs_A": 0.11502,
+          "frob_A": 22.5153
+        },
+        {
+          "tok": 36864,
+          "max_abs_A": 0.12367,
+          "frob_A": 23.8919
+        },
+        {
+          "tok": 40960,
+          "max_abs_A": 0.13487,
+          "frob_A": 25.3443
+        },
+        {
+          "tok": 45056,
+          "max_abs_A": 0.14133,
+          "frob_A": 26.522
+        },
+        {
+          "tok": 49152,
+          "max_abs_A": 0.14724,
+          "frob_A": 27.6627
+        },
+        {
+          "tok": 53248,
+          "max_abs_A": 0.14586,
+          "frob_A": 28.7671
+        },
+        {
+          "tok": 57344,
+          "max_abs_A": 0.21019,
+          "frob_A": 30.164
+        },
+        {
+          "tok": 61440,
+          "max_abs_A": 0.24222,
+          "frob_A": 31.2953
+        },
+        {
+          "tok": 65536,
+          "max_abs_A": 0.25674,
+          "frob_A": 32.281
+        }
+      ],
+      "cons_stats": {
+        "chunks_triggered": 0,
+        "total_chunks": 2048,
+        "chunk_trigger_pct": 0.0,
+        "tokens_triggered": 0,
+        "token_trigger_pct": 0.0
+      },
+      "checkpoints": {},
+      "post_reset_eval": {
+        "single_1x_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 4.4436,
+            "mean_first_prob": 0.01863,
+            "median_first_rank": 230.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.37581,
+                "first_prob": 9e-06,
+                "first_rank": 4616,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.09313,
+                "first_prob": 0.00057,
+                "first_rank": 220,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.99672,
+                "first_prob": 0.000747,
+                "first_rank": 240,
+                "pred_first_id": 1503,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.51118,
+                "first_prob": 0.000486,
+                "first_rank": 57,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.98411,
+                "first_prob": 0.001786,
+                "first_rank": 49,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.51055,
+                "first_prob": 0.004044,
+                "first_rank": 29,
+                "pred_first_id": 253,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.24347,
+                "first_prob": 9.7e-05,
+                "first_rank": 622,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 0.61753,
+                "first_prob": 0.178367,
+                "first_rank": 1,
+                "pred_first_id": 390,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.19363,
+                "first_prob": 0.000228,
+                "first_rank": 454,
+                "pred_first_id": 247,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.91031,
+                "first_prob": 2e-06,
+                "first_rank": 12511,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.4987,
+            "mean_first_prob": 0.00786,
+            "median_first_rank": 146.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.96206,
+                "first_prob": 1e-06,
+                "first_rank": 7423,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.98655,
+                "first_prob": 0.001138,
+                "first_rank": 181,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.35955,
+                "first_prob": 0.000406,
+                "first_rank": 414,
+                "pred_first_id": 5119,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.42282,
+                "first_prob": 0.000203,
+                "first_rank": 111,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.12429,
+                "first_prob": 0.001273,
+                "first_rank": 25,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.85646,
+                "first_prob": 0.007778,
+                "first_rank": 17,
+                "pred_first_id": 13,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.93956,
+                "first_prob": 0.000131,
+                "first_rank": 554,
+                "pred_first_id": 337,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 0.93199,
+                "first_prob": 0.066645,
+                "first_rank": 3,
+                "pred_first_id": 5449,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.45311,
+                "first_prob": 0.001005,
+                "first_rank": 101,
+                "pred_first_id": 273,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.95056,
+                "first_prob": 0.0,
+                "first_rank": 18487,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          }
+        },
+        "early_multi_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.2364,
+            "mean_first_prob": 0.01265,
+            "median_first_rank": 1446.0,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.42574,
+                "first_prob": 4e-06,
+                "first_rank": 6085,
+                "pred_first_id": 253,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.10939,
+                "first_prob": 0.000321,
+                "first_rank": 672,
+                "pred_first_id": 611,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 10.43571,
+                "first_prob": 2.9e-05,
+                "first_rank": 2359,
+                "pred_first_id": 1925,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.15592,
+                "first_prob": 0.013652,
+                "first_rank": 9,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.33711,
+                "first_prob": 2.6e-05,
+                "first_rank": 3564,
+                "pred_first_id": 1594,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.05824,
+                "first_prob": 0.000316,
+                "first_rank": 312,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.11024,
+                "first_prob": 5.5e-05,
+                "first_rank": 2220,
+                "pred_first_id": 611,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.46102,
+                "first_prob": 0.085348,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 13.49547,
+                "first_prob": 1e-06,
+                "first_rank": 8661,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.77479,
+                "first_prob": 0.02676,
+                "first_rank": 3,
+                "pred_first_id": 7202,
+                "tgt_first_id": 1283
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.5086,
+            "mean_first_prob": 0.02348,
+            "median_first_rank": 1700.0,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.46093,
+                "first_prob": 0.0,
+                "first_rank": 15418,
+                "pred_first_id": 281,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.24889,
+                "first_prob": 8.8e-05,
+                "first_rank": 1357,
+                "pred_first_id": 5119,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.67858,
+                "first_prob": 8e-06,
+                "first_rank": 3482,
+                "pred_first_id": 22921,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.90618,
+                "first_prob": 0.004738,
+                "first_rank": 24,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.88305,
+                "first_prob": 6.6e-05,
+                "first_rank": 2043,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.57027,
+                "first_prob": 7e-05,
+                "first_rank": 887,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.41294,
+                "first_prob": 2.4e-05,
+                "first_rank": 2398,
+                "pred_first_id": 14,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 1.79689,
+                "first_prob": 0.165814,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.66269,
+                "first_prob": 3e-06,
+                "first_rank": 5404,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.4656,
+                "first_prob": 0.064033,
+                "first_rank": 1,
+                "pred_first_id": 273,
+                "tgt_first_id": 1283
+              }
+            ]
+          }
+        },
+        "early_stream_2k": {
+          "nll": 1.11521,
+          "ppl": 3.05
+        },
+        "wikitext2_4k": {
+          "nll": 2.39059,
+          "ppl": 10.92
+        }
+      }
+    },
+    "tbptt_w32_5e4_64k": {
+      "arm": "tbptt_w32",
+      "T": 65536,
+      "lr": 0.0005,
+      "overall_nll": 1.87213,
+      "overall_ppl": 6.502,
+      "h1_nll": 1.53259,
+      "h2_nll": 2.21166,
+      "q_nlls": [
+        1.65392,
+        1.41126,
+        2.26007,
+        2.16325
+      ],
+      "q4_ppl": 8.699,
+      "octile_nlls": [
+        1.7118,
+        1.5961,
+        1.3777,
+        1.4448,
+        2.0888,
+        2.4314,
+        2.4116,
+        1.9149
+      ],
+      "wall_s": 116.14,
+      "tok_s": 564.3,
+      "peak_alloc_mib": 3238.28,
+      "peak_res_mib": 3310.0,
+      "finite": true,
+      "norm_trace": [
+        {
+          "tok": 4096,
+          "max_abs_A": 0.03066,
+          "frob_A": 6.6726
+        },
+        {
+          "tok": 8192,
+          "max_abs_A": 0.05851,
+          "frob_A": 11.2001
+        },
+        {
+          "tok": 12288,
+          "max_abs_A": 0.06562,
+          "frob_A": 13.4994
+        },
+        {
+          "tok": 16384,
+          "max_abs_A": 0.07619,
+          "frob_A": 15.5801
+        },
+        {
+          "tok": 20480,
+          "max_abs_A": 0.07943,
+          "frob_A": 17.2207
+        },
+        {
+          "tok": 24576,
+          "max_abs_A": 0.08384,
+          "frob_A": 18.3331
+        },
+        {
+          "tok": 28672,
+          "max_abs_A": 0.09018,
+          "frob_A": 19.7296
+        },
+        {
+          "tok": 32768,
+          "max_abs_A": 0.09474,
+          "frob_A": 21.1876
+        },
+        {
+          "tok": 36864,
+          "max_abs_A": 0.10719,
+          "frob_A": 22.541
+        },
+        {
+          "tok": 40960,
+          "max_abs_A": 0.1276,
+          "frob_A": 24.035
+        },
+        {
+          "tok": 45056,
+          "max_abs_A": 0.12365,
+          "frob_A": 25.3438
+        },
+        {
+          "tok": 49152,
+          "max_abs_A": 0.12103,
+          "frob_A": 26.3648
+        },
+        {
+          "tok": 53248,
+          "max_abs_A": 0.1387,
+          "frob_A": 27.5496
+        },
+        {
+          "tok": 57344,
+          "max_abs_A": 0.18227,
+          "frob_A": 28.8736
+        },
+        {
+          "tok": 61440,
+          "max_abs_A": 0.21704,
+          "frob_A": 30.0184
+        },
+        {
+          "tok": 65536,
+          "max_abs_A": 0.23988,
+          "frob_A": 30.9038
+        }
+      ],
+      "cons_stats": {
+        "chunks_triggered": 0,
+        "total_chunks": 2048,
+        "chunk_trigger_pct": 0.0,
+        "tokens_triggered": 0,
+        "token_trigger_pct": 0.0
+      },
+      "checkpoints": {},
+      "post_reset_eval": {
+        "single_1x_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 4.1278,
+            "mean_first_prob": 0.01736,
+            "median_first_rank": 145.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.17111,
+                "first_prob": 1.5e-05,
+                "first_rank": 3796,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.19206,
+                "first_prob": 0.000515,
+                "first_rank": 253,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.81304,
+                "first_prob": 0.000968,
+                "first_rank": 163,
+                "pred_first_id": 611,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.77864,
+                "first_prob": 0.002756,
+                "first_rank": 32,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.07627,
+                "first_prob": 0.001847,
+                "first_rank": 42,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.28932,
+                "first_prob": 0.005045,
+                "first_rank": 18,
+                "pred_first_id": 253,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.5132,
+                "first_prob": 0.000201,
+                "first_rank": 436,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 0.65727,
+                "first_prob": 0.161075,
+                "first_rank": 1,
+                "pred_first_id": 390,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.38052,
+                "first_prob": 0.001159,
+                "first_rank": 127,
+                "pred_first_id": 247,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.40668,
+                "first_prob": 5e-06,
+                "first_rank": 9217,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.4864,
+            "mean_first_prob": 0.00715,
+            "median_first_rank": 173.5,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.02512,
+                "first_prob": 1e-06,
+                "first_rank": 8588,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.08349,
+                "first_prob": 0.000957,
+                "first_rank": 207,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.29701,
+                "first_prob": 0.000434,
+                "first_rank": 395,
+                "pred_first_id": 2516,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.44321,
+                "first_prob": 0.000196,
+                "first_rank": 120,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.10208,
+                "first_prob": 0.001403,
+                "first_rank": 25,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.15983,
+                "first_prob": 0.005743,
+                "first_rank": 22,
+                "pred_first_id": 13,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.29414,
+                "first_prob": 0.00025,
+                "first_rank": 380,
+                "pred_first_id": 337,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 0.95803,
+                "first_prob": 0.061781,
+                "first_rank": 3,
+                "pred_first_id": 5449,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.61781,
+                "first_prob": 0.000725,
+                "first_rank": 140,
+                "pred_first_id": 273,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.88298,
+                "first_prob": 0.0,
+                "first_rank": 16846,
+                "pred_first_id": 15,
+                "tgt_first_id": 32752
+              }
+            ]
+          }
+        },
+        "early_multi_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 5.936,
+            "mean_first_prob": 0.01391,
+            "median_first_rank": 1155.0,
+            "top5_pct": 30.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.53409,
+                "first_prob": 3e-06,
+                "first_rank": 8160,
+                "pred_first_id": 253,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.95705,
+                "first_prob": 0.000337,
+                "first_rank": 653,
+                "pred_first_id": 611,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.75186,
+                "first_prob": 5.8e-05,
+                "first_rank": 1657,
+                "pred_first_id": 1925,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.92145,
+                "first_prob": 0.021897,
+                "first_rank": 4,
+                "pred_first_id": 28628,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.87293,
+                "first_prob": 6.5e-05,
+                "first_rank": 1935,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.32581,
+                "first_prob": 0.000658,
+                "first_rank": 185,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.03452,
+                "first_prob": 7.2e-05,
+                "first_rank": 2013,
+                "pred_first_id": 611,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.52306,
+                "first_prob": 0.080213,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.78047,
+                "first_prob": 3e-06,
+                "first_rank": 6481,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.65857,
+                "first_prob": 0.035792,
+                "first_rank": 2,
+                "pred_first_id": 7202,
+                "tgt_first_id": 1283
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.4195,
+            "mean_first_prob": 0.01456,
+            "median_first_rank": 1581.0,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.42336,
+                "first_prob": 0.0,
+                "first_rank": 15223,
+                "pred_first_id": 281,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.09551,
+                "first_prob": 0.000133,
+                "first_rank": 1172,
+                "pred_first_id": 2516,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.14969,
+                "first_prob": 1.4e-05,
+                "first_rank": 3057,
+                "pred_first_id": 22921,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.75941,
+                "first_prob": 0.005594,
+                "first_rank": 20,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.84916,
+                "first_prob": 6.9e-05,
+                "first_rank": 1990,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.15783,
+                "first_prob": 0.000105,
+                "first_rank": 699,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.27231,
+                "first_prob": 3.2e-05,
+                "first_rank": 2174,
+                "pred_first_id": 187,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.39075,
+                "first_prob": 0.091561,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.45356,
+                "first_prob": 4e-06,
+                "first_rank": 4906,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.64375,
+                "first_prob": 0.048063,
+                "first_rank": 3,
+                "pred_first_id": 273,
+                "tgt_first_id": 1283
+              }
+            ]
+          }
+        },
+        "early_stream_2k": {
+          "nll": 1.10961,
+          "ppl": 3.033
+        },
+        "wikitext2_4k": {
+          "nll": 2.38981,
+          "ppl": 10.911
+        }
+      }
+    },
+    "stitch_w32_5e4_64k": {
+      "arm": "stitch_w32",
+      "T": 65536,
+      "lr": 0.0005,
+      "overall_nll": 1.8302,
+      "overall_ppl": 6.235,
+      "h1_nll": 1.50665,
+      "h2_nll": 2.15375,
+      "q_nlls": [
+        1.60971,
+        1.40359,
+        2.21744,
+        2.09007
+      ],
+      "q4_ppl": 8.085,
+      "octile_nlls": [
+        1.6717,
+        1.5477,
+        1.3774,
+        1.4298,
+        2.0431,
+        2.3918,
+        2.3509,
+        1.8292
+      ],
+      "wall_s": 139.0,
+      "tok_s": 471.5,
+      "peak_alloc_mib": 3260.49,
+      "peak_res_mib": 3322.0,
+      "finite": true,
+      "norm_trace": [
+        {
+          "tok": 4096,
+          "max_abs_A": 0.03173,
+          "frob_A": 7.0802
+        },
+        {
+          "tok": 8192,
+          "max_abs_A": 0.05408,
+          "frob_A": 11.2307
+        },
+        {
+          "tok": 12288,
+          "max_abs_A": 0.07458,
+          "frob_A": 13.4743
+        },
+        {
+          "tok": 16384,
+          "max_abs_A": 0.08655,
+          "frob_A": 15.4196
+        },
+        {
+          "tok": 20480,
+          "max_abs_A": 0.09181,
+          "frob_A": 17.1214
+        },
+        {
+          "tok": 24576,
+          "max_abs_A": 0.09351,
+          "frob_A": 18.4424
+        },
+        {
+          "tok": 28672,
+          "max_abs_A": 0.1146,
+          "frob_A": 19.9913
+        },
+        {
+          "tok": 32768,
+          "max_abs_A": 0.1164,
+          "frob_A": 21.5081
+        },
+        {
+          "tok": 36864,
+          "max_abs_A": 0.11636,
+          "frob_A": 22.7857
+        },
+        {
+          "tok": 40960,
+          "max_abs_A": 0.12364,
+          "frob_A": 24.2352
+        },
+        {
+          "tok": 45056,
+          "max_abs_A": 0.13161,
+          "frob_A": 25.4151
+        },
+        {
+          "tok": 49152,
+          "max_abs_A": 0.14358,
+          "frob_A": 26.546
+        },
+        {
+          "tok": 53248,
+          "max_abs_A": 0.15329,
+          "frob_A": 27.7091
+        },
+        {
+          "tok": 57344,
+          "max_abs_A": 0.1996,
+          "frob_A": 29.0911
+        },
+        {
+          "tok": 61440,
+          "max_abs_A": 0.23467,
+          "frob_A": 30.2189
+        },
+        {
+          "tok": 65536,
+          "max_abs_A": 0.25002,
+          "frob_A": 31.1722
+        }
+      ],
+      "cons_stats": {
+        "chunks_triggered": 0,
+        "total_chunks": 2048,
+        "chunk_trigger_pct": 0.0,
+        "tokens_triggered": 0,
+        "token_trigger_pct": 0.0
+      },
+      "checkpoints": {},
+      "post_reset_eval": {
+        "single_1x_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 4.1974,
+            "mean_first_prob": 0.01811,
+            "median_first_rank": 156.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.37523,
+                "first_prob": 1.2e-05,
+                "first_rank": 4191,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.13095,
+                "first_prob": 0.000577,
+                "first_rank": 205,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.8995,
+                "first_prob": 0.000904,
+                "first_rank": 192,
+                "pred_first_id": 611,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.28965,
+                "first_prob": 0.000916,
+                "first_rank": 41,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.02258,
+                "first_prob": 0.002306,
+                "first_rank": 40,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.31352,
+                "first_prob": 0.004925,
+                "first_rank": 20,
+                "pred_first_id": 253,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.38053,
+                "first_prob": 0.000229,
+                "first_rank": 411,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 0.63841,
+                "first_prob": 0.170016,
+                "first_rank": 1,
+                "pred_first_id": 390,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.34773,
+                "first_prob": 0.001237,
+                "first_rank": 120,
+                "pred_first_id": 247,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.57626,
+                "first_prob": 4e-06,
+                "first_rank": 11083,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.5066,
+            "mean_first_prob": 0.00788,
+            "median_first_rank": 142.5,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.96887,
+                "first_prob": 1e-06,
+                "first_rank": 7718,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.94335,
+                "first_prob": 0.001485,
+                "first_rank": 140,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.32379,
+                "first_prob": 0.000414,
+                "first_rank": 413,
+                "pred_first_id": 5119,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.59322,
+                "first_prob": 0.000129,
+                "first_rank": 145,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.12599,
+                "first_prob": 0.001551,
+                "first_rank": 25,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.38057,
+                "first_prob": 0.004605,
+                "first_rank": 30,
+                "pred_first_id": 13,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.33638,
+                "first_prob": 0.00024,
+                "first_rank": 394,
+                "pred_first_id": 337,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 0.91485,
+                "first_prob": 0.069448,
+                "first_rank": 3,
+                "pred_first_id": 5449,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.52015,
+                "first_prob": 0.00088,
+                "first_rank": 129,
+                "pred_first_id": 273,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.95885,
+                "first_prob": 0.0,
+                "first_rank": 17789,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          }
+        },
+        "early_multi_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 5.9513,
+            "mean_first_prob": 0.01616,
+            "median_first_rank": 963.0,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.5411,
+                "first_prob": 3e-06,
+                "first_rank": 7533,
+                "pred_first_id": 253,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.96673,
+                "first_prob": 0.000372,
+                "first_rank": 573,
+                "pred_first_id": 611,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.52598,
+                "first_prob": 7.3e-05,
+                "first_rank": 1353,
+                "pred_first_id": 1925,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.06336,
+                "first_prob": 0.016424,
+                "first_rank": 7,
+                "pred_first_id": 28628,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.06053,
+                "first_prob": 4.4e-05,
+                "first_rank": 2736,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.27126,
+                "first_prob": 0.000695,
+                "first_rank": 169,
+                "pred_first_id": 23048,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.09028,
+                "first_prob": 6.2e-05,
+                "first_rank": 2132,
+                "pred_first_id": 611,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.17854,
+                "first_prob": 0.113207,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 13.10468,
+                "first_prob": 2e-06,
+                "first_rank": 7626,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.71078,
+                "first_prob": 0.030718,
+                "first_rank": 3,
+                "pred_first_id": 7202,
+                "tgt_first_id": 1283
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.4214,
+            "mean_first_prob": 0.0239,
+            "median_first_rank": 1625.5,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.4313,
+                "first_prob": 0.0,
+                "first_rank": 15739,
+                "pred_first_id": 281,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.22898,
+                "first_prob": 0.000108,
+                "first_rank": 1264,
+                "pred_first_id": 2516,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.39545,
+                "first_prob": 1.1e-05,
+                "first_rank": 3386,
+                "pred_first_id": 22921,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.09354,
+                "first_prob": 0.003595,
+                "first_rank": 29,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.84917,
+                "first_prob": 6.8e-05,
+                "first_rank": 1987,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.07901,
+                "first_prob": 0.000114,
+                "first_rank": 659,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.33874,
+                "first_prob": 2.8e-05,
+                "first_rank": 2377,
+                "pred_first_id": 187,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 1.67037,
+                "first_prob": 0.188177,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.47445,
+                "first_prob": 4e-06,
+                "first_rank": 5026,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.65297,
+                "first_prob": 0.04686,
+                "first_rank": 3,
+                "pred_first_id": 273,
+                "tgt_first_id": 1283
+              }
+            ]
+          }
+        },
+        "early_stream_2k": {
+          "nll": 1.05963,
+          "ppl": 2.885
+        },
+        "wikitext2_4k": {
+          "nll": 2.38176,
+          "ppl": 10.824
+        }
+      }
+    },
+    "stitch_fisher_orth_1p5e3_64k": {
+      "arm": "stitch_w32",
+      "T": 65536,
+      "lr": 0.0015,
+      "overall_nll": 1.83966,
+      "overall_ppl": 6.294,
+      "h1_nll": 1.50591,
+      "h2_nll": 2.17341,
+      "q_nlls": [
+        1.63442,
+        1.37741,
+        2.22278,
+        2.12404
+      ],
+      "q4_ppl": 8.365,
+      "octile_nlls": [
+        1.7002,
+        1.5686,
+        1.3474,
+        1.4074,
+        2.0702,
+        2.3754,
+        2.3959,
+        1.8521
+      ],
+      "wall_s": 156.48,
+      "tok_s": 418.8,
+      "peak_alloc_mib": 3272.58,
+      "peak_res_mib": 3332.0,
+      "finite": true,
+      "norm_trace": [
+        {
+          "tok": 4096,
+          "max_abs_A": 0.08713,
+          "frob_A": 11.8623
+        },
+        {
+          "tok": 8192,
+          "max_abs_A": 0.14079,
+          "frob_A": 18.4147
+        },
+        {
+          "tok": 12288,
+          "max_abs_A": 0.16276,
+          "frob_A": 22.8819
+        },
+        {
+          "tok": 16384,
+          "max_abs_A": 0.22582,
+          "frob_A": 26.3754
+        },
+        {
+          "tok": 20480,
+          "max_abs_A": 0.23526,
+          "frob_A": 29.8061
+        },
+        {
+          "tok": 24576,
+          "max_abs_A": 0.22899,
+          "frob_A": 32.1218
+        },
+        {
+          "tok": 28672,
+          "max_abs_A": 0.24702,
+          "frob_A": 34.8768
+        },
+        {
+          "tok": 32768,
+          "max_abs_A": 0.27367,
+          "frob_A": 37.5542
+        },
+        {
+          "tok": 36864,
+          "max_abs_A": 0.29869,
+          "frob_A": 40.2206
+        },
+        {
+          "tok": 40960,
+          "max_abs_A": 0.29497,
+          "frob_A": 42.8533
+        },
+        {
+          "tok": 45056,
+          "max_abs_A": 0.35202,
+          "frob_A": 44.89
+        },
+        {
+          "tok": 49152,
+          "max_abs_A": 0.40614,
+          "frob_A": 46.8512
+        },
+        {
+          "tok": 53248,
+          "max_abs_A": 0.35375,
+          "frob_A": 49.1378
+        },
+        {
+          "tok": 57344,
+          "max_abs_A": 0.57769,
+          "frob_A": 52.2388
+        },
+        {
+          "tok": 61440,
+          "max_abs_A": 0.64597,
+          "frob_A": 54.6263
+        },
+        {
+          "tok": 65536,
+          "max_abs_A": 0.73025,
+          "frob_A": 56.4485
+        }
+      ],
+      "cons_stats": {
+        "chunks_triggered": 0,
+        "total_chunks": 2048,
+        "chunk_trigger_pct": 0.0,
+        "tokens_triggered": 0,
+        "token_trigger_pct": 0.0
+      },
+      "checkpoints": {},
+      "post_reset_eval": {
+        "single_1x_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 4.3637,
+            "mean_first_prob": 0.01477,
+            "median_first_rank": 239.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.47862,
+                "first_prob": 7e-06,
+                "first_rank": 5168,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.21657,
+                "first_prob": 0.000453,
+                "first_rank": 266,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.78002,
+                "first_prob": 0.000825,
+                "first_rank": 212,
+                "pred_first_id": 611,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.50292,
+                "first_prob": 0.000396,
+                "first_rank": 62,
+                "pred_first_id": 11914,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.13945,
+                "first_prob": 0.001724,
+                "first_rank": 47,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.38898,
+                "first_prob": 0.004567,
+                "first_rank": 21,
+                "pred_first_id": 253,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.82121,
+                "first_prob": 0.000148,
+                "first_rank": 509,
+                "pred_first_id": 374,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 0.71278,
+                "first_prob": 0.139194,
+                "first_rank": 1,
+                "pred_first_id": 390,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.96007,
+                "first_prob": 0.000364,
+                "first_rank": 361,
+                "pred_first_id": 247,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.63593,
+                "first_prob": 4e-06,
+                "first_rank": 10570,
+                "pred_first_id": 346,
+                "tgt_first_id": 32752
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 0.0,
+            "first_match_pct": 0.0,
+            "mean_ans_nll": 4.5267,
+            "mean_first_prob": 0.00714,
+            "median_first_rank": 170.0,
+            "top5_pct": 10.0,
+            "per_needle": [
+              {
+                "needle_id": "s01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.95588,
+                "first_prob": 1e-06,
+                "first_rank": 8035,
+                "pred_first_id": 247,
+                "tgt_first_id": 618
+              },
+              {
+                "needle_id": "s02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 1.98321,
+                "first_prob": 0.001414,
+                "first_rank": 145,
+                "pred_first_id": 253,
+                "tgt_first_id": 1720
+              },
+              {
+                "needle_id": "s03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.44145,
+                "first_prob": 0.000294,
+                "first_rank": 556,
+                "pred_first_id": 353,
+                "tgt_first_id": 7612
+              },
+              {
+                "needle_id": "s04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.62871,
+                "first_prob": 0.000143,
+                "first_rank": 142,
+                "pred_first_id": 9946,
+                "tgt_first_id": 270
+              },
+              {
+                "needle_id": "s05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.21574,
+                "first_prob": 0.001227,
+                "first_rank": 31,
+                "pred_first_id": 253,
+                "tgt_first_id": 1219
+              },
+              {
+                "needle_id": "s06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.61531,
+                "first_prob": 0.009899,
+                "first_rank": 12,
+                "pred_first_id": 13,
+                "tgt_first_id": 46456
+              },
+              {
+                "needle_id": "s07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.5328,
+                "first_prob": 0.000197,
+                "first_rank": 456,
+                "pred_first_id": 337,
+                "tgt_first_id": 28089
+              },
+              {
+                "needle_id": "s08",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 0.9825,
+                "first_prob": 0.057698,
+                "first_rank": 3,
+                "pred_first_id": 5449,
+                "tgt_first_id": 390
+              },
+              {
+                "needle_id": "s09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.80151,
+                "first_prob": 0.000501,
+                "first_rank": 195,
+                "pred_first_id": 273,
+                "tgt_first_id": 49128
+              },
+              {
+                "needle_id": "s10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 8.10987,
+                "first_prob": 0.0,
+                "first_rank": 17383,
+                "pred_first_id": 15,
+                "tgt_first_id": 32752
+              }
+            ]
+          }
+        },
+        "early_multi_needles": {
+          "exact_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.3347,
+            "mean_first_prob": 0.0103,
+            "median_first_rank": 1419.5,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 6.85712,
+                "first_prob": 3e-06,
+                "first_rank": 8143,
+                "pred_first_id": 253,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.20479,
+                "first_prob": 0.000338,
+                "first_rank": 641,
+                "pred_first_id": 611,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 10.93054,
+                "first_prob": 1.8e-05,
+                "first_rank": 3233,
+                "pred_first_id": 1925,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.49647,
+                "first_prob": 0.006957,
+                "first_rank": 19,
+                "pred_first_id": 1024,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.01528,
+                "first_prob": 4.8e-05,
+                "first_rank": 2505,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.79715,
+                "first_prob": 0.000411,
+                "first_rank": 252,
+                "pred_first_id": 23048,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.11023,
+                "first_prob": 5.6e-05,
+                "first_rank": 2198,
+                "pred_first_id": 611,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.64399,
+                "first_prob": 0.071077,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 13.43745,
+                "first_prob": 1e-06,
+                "first_rank": 8559,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.85392,
+                "first_prob": 0.024061,
+                "first_rank": 4,
+                "pred_first_id": 7202,
+                "tgt_first_id": 1283
+              }
+            ]
+          },
+          "para_prompt": {
+            "n": 10,
+            "exact_match_pct": 10.0,
+            "first_match_pct": 10.0,
+            "mean_ans_nll": 6.53,
+            "mean_first_prob": 0.0161,
+            "median_first_rank": 1480.5,
+            "top5_pct": 20.0,
+            "per_needle": [
+              {
+                "needle_id": "m01",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 7.53854,
+                "first_prob": 0.0,
+                "first_rank": 16249,
+                "pred_first_id": 281,
+                "tgt_first_id": 18373
+              },
+              {
+                "needle_id": "m02",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.34434,
+                "first_prob": 9.8e-05,
+                "first_rank": 1339,
+                "pred_first_id": 2516,
+                "tgt_first_id": 11414
+              },
+              {
+                "needle_id": "m03",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 11.58001,
+                "first_prob": 9e-06,
+                "first_rank": 3636,
+                "pred_first_id": 22921,
+                "tgt_first_id": 48104
+              },
+              {
+                "needle_id": "m04",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 2.80926,
+                "first_prob": 0.005495,
+                "first_rank": 23,
+                "pred_first_id": 247,
+                "tgt_first_id": 4198
+              },
+              {
+                "needle_id": "m05",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 4.72109,
+                "first_prob": 8.8e-05,
+                "first_rank": 1622,
+                "pred_first_id": 346,
+                "tgt_first_id": 18512
+              },
+              {
+                "needle_id": "m06",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 9.71593,
+                "first_prob": 6e-05,
+                "first_rank": 1038,
+                "pred_first_id": 4753,
+                "tgt_first_id": 33871
+              },
+              {
+                "needle_id": "m07",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 5.44465,
+                "first_prob": 2.2e-05,
+                "first_rank": 2438,
+                "pred_first_id": 187,
+                "tgt_first_id": 40776
+              },
+              {
+                "needle_id": "m08",
+                "exact_match": true,
+                "first_match": true,
+                "ans_nll": 2.22584,
+                "first_prob": 0.107976,
+                "first_rank": 1,
+                "pred_first_id": 32297,
+                "tgt_first_id": 32297
+              },
+              {
+                "needle_id": "m09",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 12.30519,
+                "first_prob": 5e-06,
+                "first_rank": 4815,
+                "pred_first_id": 14,
+                "tgt_first_id": 40664
+              },
+              {
+                "needle_id": "m10",
+                "exact_match": false,
+                "first_match": false,
+                "ans_nll": 3.61475,
+                "first_prob": 0.047244,
+                "first_rank": 3,
+                "pred_first_id": 273,
+                "tgt_first_id": 1283
+              }
+            ]
+          }
+        },
+        "early_stream_2k": {
+          "nll": 1.03401,
+          "ppl": 2.812
+        },
+        "wikitext2_4k": {
+          "nll": 2.28388,
+          "ppl": 9.815
+        }
+      }
+    }
+  },
+  "stream2_disjoint": {
+    "seed": 64002,
+    "domains": [
+      "sqlite3_shell.c",
+      "arxiv_2502_01563.tex",
+      "cpython_typing.py",
+      "picorv32.v"
+    ],
+    "arms": {
+      "frozen_64k": {
+        "arm": "frozen",
+        "T": 65536,
+        "lr": 0.0,
+        "overall_nll": 4.59228,
+        "overall_ppl": 98.72,
+        "h1_nll": 4.29092,
+        "h2_nll": 4.89365,
+        "q_nlls": [
+          3.21809,
+          5.36375,
+          6.06916,
+          3.71814
+        ],
+        "q4_ppl": 41.188,
+        "octile_nlls": [
+          2.416,
+          4.0202,
+          4.5201,
+          6.2074,
+          5.8669,
+          6.2714,
+          3.6469,
+          3.7893
+        ],
+        "wall_s": 42.83,
+        "tok_s": 1530.3,
+        "peak_alloc_mib": 2796.42,
+        "peak_res_mib": 2832.0,
+        "finite": true,
+        "norm_trace": [],
+        "cons_stats": {
+          "chunks_triggered": 0,
+          "total_chunks": 2048,
+          "chunk_trigger_pct": 0.0,
+          "tokens_triggered": 0,
+          "token_trigger_pct": 0.0
+        },
+        "checkpoints": {},
+        "post_reset_eval": {
+          "single_1x_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.7507,
+              "mean_first_prob": 0.01142,
+              "median_first_rank": 326.0,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.79848,
+                  "first_prob": 3e-06,
+                  "first_rank": 7291,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.2343,
+                  "first_prob": 0.000506,
+                  "first_rank": 300,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.21693,
+                  "first_prob": 0.000493,
+                  "first_rank": 352,
+                  "pred_first_id": 2516,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.14099,
+                  "first_prob": 0.000182,
+                  "first_rank": 83,
+                  "pred_first_id": 11914,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.26272,
+                  "first_prob": 0.001548,
+                  "first_rank": 41,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.87126,
+                  "first_prob": 0.002819,
+                  "first_rank": 38,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.40977,
+                  "first_prob": 8.2e-05,
+                  "first_rank": 674,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 0.79341,
+                  "first_prob": 0.108453,
+                  "first_rank": 2,
+                  "pred_first_id": 6244,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.73645,
+                  "first_prob": 7.7e-05,
+                  "first_rank": 1022,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.04226,
+                  "first_prob": 2e-06,
+                  "first_rank": 12885,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 32752
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.6726,
+              "mean_first_prob": 0.00551,
+              "median_first_rank": 186.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.12507,
+                  "first_prob": 1e-06,
+                  "first_rank": 8723,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 1.99433,
+                  "first_prob": 0.001276,
+                  "first_rank": 168,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.60272,
+                  "first_prob": 0.000221,
+                  "first_rank": 693,
+                  "pred_first_id": 7993,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.12814,
+                  "first_prob": 0.000107,
+                  "first_rank": 168,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.3003,
+                  "first_prob": 0.001223,
+                  "first_rank": 30,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.44742,
+                  "first_prob": 0.011709,
+                  "first_rank": 11,
+                  "pred_first_id": 13,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.11648,
+                  "first_prob": 0.00011,
+                  "first_rank": 602,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 1.1108,
+                  "first_prob": 0.040046,
+                  "first_rank": 3,
+                  "pred_first_id": 5449,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.85445,
+                  "first_prob": 0.000452,
+                  "first_rank": 205,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.04668,
+                  "first_prob": 0.0,
+                  "first_rank": 15685,
+                  "pred_first_id": 15,
+                  "tgt_first_id": 32752
+                }
+              ]
+            }
+          },
+          "early_multi_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 6.8103,
+              "mean_first_prob": 0.00608,
+              "median_first_rank": 1495.0,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.97066,
+                  "first_prob": 2e-06,
+                  "first_rank": 9294,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.61879,
+                  "first_prob": 0.000252,
+                  "first_rank": 816,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.66658,
+                  "first_prob": 9e-06,
+                  "first_rank": 4441,
+                  "pred_first_id": 1925,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.57344,
+                  "first_prob": 0.000807,
+                  "first_rank": 175,
+                  "pred_first_id": 1024,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.97352,
+                  "first_prob": 5.2e-05,
+                  "first_rank": 2395,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.24846,
+                  "first_prob": 0.000262,
+                  "first_rank": 340,
+                  "pred_first_id": 23048,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.29522,
+                  "first_prob": 5.5e-05,
+                  "first_rank": 2174,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.17917,
+                  "first_prob": 0.04162,
+                  "first_rank": 2,
+                  "pred_first_id": 30327,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 13.61031,
+                  "first_prob": 1e-06,
+                  "first_rank": 9440,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.96704,
+                  "first_prob": 0.017774,
+                  "first_rank": 6,
+                  "pred_first_id": 7202,
+                  "tgt_first_id": 1283
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 6.5587,
+              "mean_first_prob": 0.01581,
+              "median_first_rank": 1493.0,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.51713,
+                  "first_prob": 1e-06,
+                  "first_rank": 15340,
+                  "pred_first_id": 281,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.43815,
+                  "first_prob": 7.1e-05,
+                  "first_rank": 1456,
+                  "pred_first_id": 5119,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.6639,
+                  "first_prob": 9e-06,
+                  "first_rank": 3833,
+                  "pred_first_id": 22921,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.68997,
+                  "first_prob": 0.005421,
+                  "first_rank": 18,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.67793,
+                  "first_prob": 9.5e-05,
+                  "first_rank": 1530,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.71016,
+                  "first_prob": 6.1e-05,
+                  "first_rank": 1053,
+                  "pred_first_id": 4753,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.53246,
+                  "first_prob": 1.9e-05,
+                  "first_rank": 2544,
+                  "pred_first_id": 187,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.29414,
+                  "first_prob": 0.100848,
+                  "first_rank": 1,
+                  "pred_first_id": 9711,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.56191,
+                  "first_prob": 4e-06,
+                  "first_rank": 5542,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.50152,
+                  "first_prob": 0.051603,
+                  "first_rank": 3,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 1283
+                }
+              ]
+            }
+          },
+          "early_stream_2k": {
+            "nll": 2.02064,
+            "ppl": 7.543
+          },
+          "wikitext2_4k": {
+            "nll": 2.29161,
+            "ppl": 9.891
+          }
+        }
+      },
+      "rightlora_0hop_5e4_64k": {
+        "arm": "rightlora_0hop",
+        "T": 65536,
+        "lr": 0.0005,
+        "overall_nll": 1.76725,
+        "overall_ppl": 5.855,
+        "h1_nll": 1.94456,
+        "h2_nll": 1.58993,
+        "q_nlls": [
+          1.83596,
+          2.05316,
+          2.21892,
+          0.96094
+        ],
+        "q4_ppl": 2.614,
+        "octile_nlls": [
+          1.9377,
+          1.7342,
+          1.868,
+          2.2384,
+          2.3388,
+          2.099,
+          1.24,
+          0.6818
+        ],
+        "wall_s": 119.8,
+        "tok_s": 547.0,
+        "peak_alloc_mib": 3196.43,
+        "peak_res_mib": 3248.0,
+        "finite": true,
+        "norm_trace": [
+          {
+            "tok": 4096,
+            "max_abs_A": 0.03807,
+            "frob_A": 7.1131
+          },
+          {
+            "tok": 8192,
+            "max_abs_A": 0.07039,
+            "frob_A": 11.545
+          },
+          {
+            "tok": 12288,
+            "max_abs_A": 0.07966,
+            "frob_A": 14.2855
+          },
+          {
+            "tok": 16384,
+            "max_abs_A": 0.10625,
+            "frob_A": 16.6315
+          },
+          {
+            "tok": 20480,
+            "max_abs_A": 0.1097,
+            "frob_A": 18.6029
+          },
+          {
+            "tok": 24576,
+            "max_abs_A": 0.11663,
+            "frob_A": 20.2629
+          },
+          {
+            "tok": 28672,
+            "max_abs_A": 0.12849,
+            "frob_A": 22.0401
+          },
+          {
+            "tok": 32768,
+            "max_abs_A": 0.13689,
+            "frob_A": 23.608
+          },
+          {
+            "tok": 36864,
+            "max_abs_A": 0.15976,
+            "frob_A": 24.9496
+          },
+          {
+            "tok": 40960,
+            "max_abs_A": 0.18308,
+            "frob_A": 26.3449
+          },
+          {
+            "tok": 45056,
+            "max_abs_A": 0.21911,
+            "frob_A": 27.4819
+          },
+          {
+            "tok": 49152,
+            "max_abs_A": 0.24826,
+            "frob_A": 28.8342
+          },
+          {
+            "tok": 53248,
+            "max_abs_A": 0.28299,
+            "frob_A": 30.429
+          },
+          {
+            "tok": 57344,
+            "max_abs_A": 0.28121,
+            "frob_A": 31.0409
+          },
+          {
+            "tok": 61440,
+            "max_abs_A": 0.2805,
+            "frob_A": 31.4623
+          },
+          {
+            "tok": 65536,
+            "max_abs_A": 0.28774,
+            "frob_A": 31.996
+          }
+        ],
+        "cons_stats": {
+          "chunks_triggered": 0,
+          "total_chunks": 2048,
+          "chunk_trigger_pct": 0.0,
+          "tokens_triggered": 0,
+          "token_trigger_pct": 0.0
+        },
+        "checkpoints": {},
+        "post_reset_eval": {
+          "single_1x_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 4.4326,
+              "mean_first_prob": 0.01524,
+              "median_first_rank": 250.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.6762,
+                  "first_prob": 6e-06,
+                  "first_rank": 6125,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.19915,
+                  "first_prob": 0.000484,
+                  "first_rank": 272,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.97043,
+                  "first_prob": 0.00068,
+                  "first_rank": 253,
+                  "pred_first_id": 1503,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.39381,
+                  "first_prob": 0.001044,
+                  "first_rank": 38,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.13904,
+                  "first_prob": 0.001879,
+                  "first_rank": 40,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.79627,
+                  "first_prob": 0.003039,
+                  "first_rank": 39,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.05174,
+                  "first_prob": 0.000117,
+                  "first_rank": 584,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 0.69435,
+                  "first_prob": 0.144588,
+                  "first_rank": 1,
+                  "pred_first_id": 390,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.76606,
+                  "first_prob": 0.000536,
+                  "first_rank": 248,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.63861,
+                  "first_prob": 4e-06,
+                  "first_rank": 10533,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 32752
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.605,
+              "mean_first_prob": 0.00808,
+              "median_first_rank": 199.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.01336,
+                  "first_prob": 1e-06,
+                  "first_rank": 8381,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.03217,
+                  "first_prob": 0.001158,
+                  "first_rank": 181,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.38664,
+                  "first_prob": 0.000347,
+                  "first_rank": 455,
+                  "pred_first_id": 353,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.90998,
+                  "first_prob": 0.000109,
+                  "first_rank": 168,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.16223,
+                  "first_prob": 0.001636,
+                  "first_rank": 22,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.11948,
+                  "first_prob": 0.005979,
+                  "first_rank": 19,
+                  "pred_first_id": 13,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.92621,
+                  "first_prob": 0.000133,
+                  "first_rank": 519,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 0.91156,
+                  "first_prob": 0.070993,
+                  "first_rank": 2,
+                  "pred_first_id": 5449,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.87085,
+                  "first_prob": 0.000437,
+                  "first_rank": 218,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.71758,
+                  "first_prob": 0.0,
+                  "first_rank": 15840,
+                  "pred_first_id": 15,
+                  "tgt_first_id": 32752
+                }
+              ]
+            }
+          },
+          "early_multi_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 6.2187,
+              "mean_first_prob": 0.01279,
+              "median_first_rank": 1299.0,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.64033,
+                  "first_prob": 3e-06,
+                  "first_rank": 6602,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.57671,
+                  "first_prob": 0.00033,
+                  "first_rank": 633,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 10.51722,
+                  "first_prob": 2.7e-05,
+                  "first_rank": 2505,
+                  "pred_first_id": 1925,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.52301,
+                  "first_prob": 0.006622,
+                  "first_rank": 17,
+                  "pred_first_id": 7141,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.8529,
+                  "first_prob": 6.7e-05,
+                  "first_rank": 1965,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.49011,
+                  "first_prob": 0.000559,
+                  "first_rank": 211,
+                  "pred_first_id": 23048,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.19241,
+                  "first_prob": 6.3e-05,
+                  "first_rank": 2045,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 2.31154,
+                  "first_prob": 0.099109,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 13.22417,
+                  "first_prob": 2e-06,
+                  "first_rank": 8035,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.8584,
+                  "first_prob": 0.021133,
+                  "first_rank": 5,
+                  "pred_first_id": 7202,
+                  "tgt_first_id": 1283
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 6.4468,
+              "mean_first_prob": 0.01925,
+              "median_first_rank": 1685.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.12687,
+                  "first_prob": 1e-06,
+                  "first_rank": 12303,
+                  "pred_first_id": 281,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.27682,
+                  "first_prob": 0.000126,
+                  "first_rank": 1189,
+                  "pred_first_id": 2516,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.32516,
+                  "first_prob": 1.2e-05,
+                  "first_rank": 3347,
+                  "pred_first_id": 22921,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.40164,
+                  "first_prob": 0.002597,
+                  "first_rank": 37,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.9285,
+                  "first_prob": 5.9e-05,
+                  "first_rank": 2284,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.43039,
+                  "first_prob": 8e-05,
+                  "first_rank": 943,
+                  "pred_first_id": 4753,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.30886,
+                  "first_prob": 3.1e-05,
+                  "first_rank": 2182,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 2.07273,
+                  "first_prob": 0.125841,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.17324,
+                  "first_prob": 5e-06,
+                  "first_rank": 4331,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.42369,
+                  "first_prob": 0.063771,
+                  "first_rank": 2,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 1283
+                }
+              ]
+            }
+          },
+          "early_stream_2k": {
+            "nll": 1.6855,
+            "ppl": 5.395
+          },
+          "wikitext2_4k": {
+            "nll": 2.35685,
+            "ppl": 10.558
+          }
+        }
+      },
+      "tbptt_w32_5e4_64k": {
+        "arm": "tbptt_w32",
+        "T": 65536,
+        "lr": 0.0005,
+        "overall_nll": 1.80643,
+        "overall_ppl": 6.089,
+        "h1_nll": 1.99018,
+        "h2_nll": 1.62267,
+        "q_nlls": [
+          1.90543,
+          2.07494,
+          2.26623,
+          0.97911
+        ],
+        "q4_ppl": 2.662,
+        "octile_nlls": [
+          1.9809,
+          1.83,
+          1.8754,
+          2.2745,
+          2.3713,
+          2.1611,
+          1.2682,
+          0.69
+        ],
+        "wall_s": 130.33,
+        "tok_s": 502.8,
+        "peak_alloc_mib": 3244.42,
+        "peak_res_mib": 3316.0,
+        "finite": true,
+        "norm_trace": [
+          {
+            "tok": 4096,
+            "max_abs_A": 0.03243,
+            "frob_A": 6.3456
+          },
+          {
+            "tok": 8192,
+            "max_abs_A": 0.06036,
+            "frob_A": 10.1602
+          },
+          {
+            "tok": 12288,
+            "max_abs_A": 0.08743,
+            "frob_A": 13.1355
+          },
+          {
+            "tok": 16384,
+            "max_abs_A": 0.10239,
+            "frob_A": 15.3389
+          },
+          {
+            "tok": 20480,
+            "max_abs_A": 0.11305,
+            "frob_A": 17.2077
+          },
+          {
+            "tok": 24576,
+            "max_abs_A": 0.12171,
+            "frob_A": 18.7622
+          },
+          {
+            "tok": 28672,
+            "max_abs_A": 0.14092,
+            "frob_A": 20.5264
+          },
+          {
+            "tok": 32768,
+            "max_abs_A": 0.1465,
+            "frob_A": 21.9751
+          },
+          {
+            "tok": 36864,
+            "max_abs_A": 0.17295,
+            "frob_A": 23.4786
+          },
+          {
+            "tok": 40960,
+            "max_abs_A": 0.22081,
+            "frob_A": 24.9226
+          },
+          {
+            "tok": 45056,
+            "max_abs_A": 0.22981,
+            "frob_A": 26.0921
+          },
+          {
+            "tok": 49152,
+            "max_abs_A": 0.26117,
+            "frob_A": 27.5182
+          },
+          {
+            "tok": 53248,
+            "max_abs_A": 0.27095,
+            "frob_A": 28.9789
+          },
+          {
+            "tok": 57344,
+            "max_abs_A": 0.28306,
+            "frob_A": 29.4814
+          },
+          {
+            "tok": 61440,
+            "max_abs_A": 0.28373,
+            "frob_A": 29.9105
+          },
+          {
+            "tok": 65536,
+            "max_abs_A": 0.28457,
+            "frob_A": 30.4527
+          }
+        ],
+        "cons_stats": {
+          "chunks_triggered": 0,
+          "total_chunks": 2048,
+          "chunk_trigger_pct": 0.0,
+          "tokens_triggered": 0,
+          "token_trigger_pct": 0.0
+        },
+        "checkpoints": {},
+        "post_reset_eval": {
+          "single_1x_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 4.1694,
+              "mean_first_prob": 0.01743,
+              "median_first_rank": 155.0,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.44005,
+                  "first_prob": 6e-06,
+                  "first_rank": 5602,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.24576,
+                  "first_prob": 0.000597,
+                  "first_rank": 202,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.4951,
+                  "first_prob": 0.001181,
+                  "first_rank": 131,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.92653,
+                  "first_prob": 0.004162,
+                  "first_rank": 24,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.093,
+                  "first_prob": 0.002097,
+                  "first_rank": 34,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.6667,
+                  "first_prob": 0.003459,
+                  "first_rank": 32,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.04535,
+                  "first_prob": 0.000321,
+                  "first_rank": 322,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 0.65751,
+                  "first_prob": 0.161783,
+                  "first_rank": 1,
+                  "pred_first_id": 390,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.63129,
+                  "first_prob": 0.000702,
+                  "first_rank": 179,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.49279,
+                  "first_prob": 5e-06,
+                  "first_rank": 9424,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 32752
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.5705,
+              "mean_first_prob": 0.01007,
+              "median_first_rank": 232.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.06145,
+                  "first_prob": 1e-06,
+                  "first_rank": 8783,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 1.99508,
+                  "first_prob": 0.001181,
+                  "first_rank": 173,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.05713,
+                  "first_prob": 0.000567,
+                  "first_rank": 292,
+                  "pred_first_id": 353,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.4768,
+                  "first_prob": 0.000219,
+                  "first_rank": 107,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.13392,
+                  "first_prob": 0.001761,
+                  "first_rank": 18,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.95596,
+                  "first_prob": 0.00259,
+                  "first_rank": 64,
+                  "pred_first_id": 13,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.12482,
+                  "first_prob": 0.000296,
+                  "first_rank": 328,
+                  "pred_first_id": 337,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 0.81561,
+                  "first_prob": 0.09397,
+                  "first_rank": 2,
+                  "pred_first_id": 5449,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.42007,
+                  "first_prob": 0.000146,
+                  "first_rank": 525,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.66407,
+                  "first_prob": 0.0,
+                  "first_rank": 15973,
+                  "pred_first_id": 15,
+                  "tgt_first_id": 32752
+                }
+              ]
+            }
+          },
+          "early_multi_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 5.9902,
+              "mean_first_prob": 0.01589,
+              "median_first_rank": 672.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.31544,
+                  "first_prob": 3e-06,
+                  "first_rank": 7327,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.41256,
+                  "first_prob": 0.000389,
+                  "first_rank": 554,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 10.6545,
+                  "first_prob": 2.4e-05,
+                  "first_rank": 2723,
+                  "pred_first_id": 1925,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.35135,
+                  "first_prob": 0.009503,
+                  "first_rank": 10,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.39631,
+                  "first_prob": 0.000172,
+                  "first_rank": 791,
+                  "pred_first_id": 27,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.65194,
+                  "first_prob": 0.001292,
+                  "first_rank": 104,
+                  "pred_first_id": 23048,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.22738,
+                  "first_prob": 7.6e-05,
+                  "first_rank": 1851,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 2.12874,
+                  "first_prob": 0.118988,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 13.01676,
+                  "first_prob": 2e-06,
+                  "first_rank": 6455,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.74722,
+                  "first_prob": 0.028413,
+                  "first_rank": 3,
+                  "pred_first_id": 7202,
+                  "tgt_first_id": 1283
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 6.3803,
+              "mean_first_prob": 0.02626,
+              "median_first_rank": 1421.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.40163,
+                  "first_prob": 0.0,
+                  "first_rank": 15503,
+                  "pred_first_id": 281,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.2381,
+                  "first_prob": 0.000171,
+                  "first_rank": 1082,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.65326,
+                  "first_prob": 9e-06,
+                  "first_rank": 3745,
+                  "pred_first_id": 22921,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.56754,
+                  "first_prob": 0.002148,
+                  "first_rank": 48,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.77949,
+                  "first_prob": 7.9e-05,
+                  "first_rank": 1761,
+                  "pred_first_id": 27,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.62576,
+                  "first_prob": 0.000179,
+                  "first_rank": 498,
+                  "pred_first_id": 4753,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.27663,
+                  "first_prob": 3.9e-05,
+                  "first_rank": 2159,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 1.71041,
+                  "first_prob": 0.180791,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.22878,
+                  "first_prob": 5e-06,
+                  "first_rank": 4261,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.32147,
+                  "first_prob": 0.079174,
+                  "first_rank": 1,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 1283
+                }
+              ]
+            }
+          },
+          "early_stream_2k": {
+            "nll": 1.68529,
+            "ppl": 5.394
+          },
+          "wikitext2_4k": {
+            "nll": 2.36411,
+            "ppl": 10.635
+          }
+        }
+      },
+      "stitch_w32_5e4_64k": {
+        "arm": "stitch_w32",
+        "T": 65536,
+        "lr": 0.0005,
+        "overall_nll": 1.73054,
+        "overall_ppl": 5.644,
+        "h1_nll": 1.87463,
+        "h2_nll": 1.58644,
+        "q_nlls": [
+          1.7775,
+          1.97177,
+          2.19389,
+          0.97899
+        ],
+        "q4_ppl": 2.662,
+        "octile_nlls": [
+          1.8901,
+          1.6649,
+          1.7861,
+          2.1575,
+          2.313,
+          2.0748,
+          1.2335,
+          0.7245
+        ],
+        "wall_s": 152.32,
+        "tok_s": 430.3,
+        "peak_alloc_mib": 3266.49,
+        "peak_res_mib": 3328.0,
+        "finite": true,
+        "norm_trace": [
+          {
+            "tok": 4096,
+            "max_abs_A": 0.03541,
+            "frob_A": 6.8527
+          },
+          {
+            "tok": 8192,
+            "max_abs_A": 0.06311,
+            "frob_A": 10.8185
+          },
+          {
+            "tok": 12288,
+            "max_abs_A": 0.07789,
+            "frob_A": 13.5361
+          },
+          {
+            "tok": 16384,
+            "max_abs_A": 0.1008,
+            "frob_A": 15.7288
+          },
+          {
+            "tok": 20480,
+            "max_abs_A": 0.10551,
+            "frob_A": 17.4726
+          },
+          {
+            "tok": 24576,
+            "max_abs_A": 0.11256,
+            "frob_A": 18.9198
+          },
+          {
+            "tok": 28672,
+            "max_abs_A": 0.11298,
+            "frob_A": 20.5653
+          },
+          {
+            "tok": 32768,
+            "max_abs_A": 0.13215,
+            "frob_A": 22.2095
+          },
+          {
+            "tok": 36864,
+            "max_abs_A": 0.15453,
+            "frob_A": 23.7587
+          },
+          {
+            "tok": 40960,
+            "max_abs_A": 0.19088,
+            "frob_A": 25.2193
+          },
+          {
+            "tok": 45056,
+            "max_abs_A": 0.2464,
+            "frob_A": 26.5018
+          },
+          {
+            "tok": 49152,
+            "max_abs_A": 0.27467,
+            "frob_A": 27.9716
+          },
+          {
+            "tok": 53248,
+            "max_abs_A": 0.30767,
+            "frob_A": 29.5052
+          },
+          {
+            "tok": 57344,
+            "max_abs_A": 0.30721,
+            "frob_A": 30.1444
+          },
+          {
+            "tok": 61440,
+            "max_abs_A": 0.30612,
+            "frob_A": 30.7901
+          },
+          {
+            "tok": 65536,
+            "max_abs_A": 0.30177,
+            "frob_A": 31.4848
+          }
+        ],
+        "cons_stats": {
+          "chunks_triggered": 0,
+          "total_chunks": 2048,
+          "chunk_trigger_pct": 0.0,
+          "tokens_triggered": 0,
+          "token_trigger_pct": 0.0
+        },
+        "checkpoints": {},
+        "post_reset_eval": {
+          "single_1x_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 4.2992,
+              "mean_first_prob": 0.01435,
+              "median_first_rank": 206.0,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.53809,
+                  "first_prob": 5e-06,
+                  "first_rank": 5983,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.20464,
+                  "first_prob": 0.000551,
+                  "first_rank": 256,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.73628,
+                  "first_prob": 0.00083,
+                  "first_rank": 206,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.44827,
+                  "first_prob": 0.000948,
+                  "first_rank": 37,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.13678,
+                  "first_prob": 0.001794,
+                  "first_rank": 38,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.5099,
+                  "first_prob": 0.004047,
+                  "first_rank": 25,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.34795,
+                  "first_prob": 0.000237,
+                  "first_rank": 384,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 0.71798,
+                  "first_prob": 0.134455,
+                  "first_rank": 1,
+                  "pred_first_id": 390,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.65902,
+                  "first_prob": 0.000664,
+                  "first_rank": 206,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.69282,
+                  "first_prob": 4e-06,
+                  "first_rank": 10755,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 32752
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.5986,
+              "mean_first_prob": 0.00688,
+              "median_first_rank": 202.0,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.08904,
+                  "first_prob": 1e-06,
+                  "first_rank": 9088,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.02456,
+                  "first_prob": 0.001257,
+                  "first_rank": 165,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.26191,
+                  "first_prob": 0.000374,
+                  "first_rank": 446,
+                  "pred_first_id": 353,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.86123,
+                  "first_prob": 0.000113,
+                  "first_rank": 144,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.10879,
+                  "first_prob": 0.001594,
+                  "first_rank": 23,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.44415,
+                  "first_prob": 0.004322,
+                  "first_rank": 32,
+                  "pred_first_id": 13,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.46054,
+                  "first_prob": 0.000212,
+                  "first_rank": 406,
+                  "pred_first_id": 337,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 0.95883,
+                  "first_prob": 0.060596,
+                  "first_rank": 3,
+                  "pred_first_id": 5449,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.94823,
+                  "first_prob": 0.000374,
+                  "first_rank": 239,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.82838,
+                  "first_prob": 0.0,
+                  "first_rank": 16297,
+                  "pred_first_id": 15,
+                  "tgt_first_id": 32752
+                }
+              ]
+            }
+          },
+          "early_multi_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 6.1225,
+              "mean_first_prob": 0.01175,
+              "median_first_rank": 851.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.34861,
+                  "first_prob": 4e-06,
+                  "first_rank": 6989,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.65655,
+                  "first_prob": 0.000366,
+                  "first_rank": 587,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 10.90608,
+                  "first_prob": 1.8e-05,
+                  "first_rank": 3060,
+                  "pred_first_id": 1925,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.51982,
+                  "first_prob": 0.006773,
+                  "first_rank": 16,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.5463,
+                  "first_prob": 0.000125,
+                  "first_rank": 1116,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.8675,
+                  "first_prob": 0.001041,
+                  "first_rank": 129,
+                  "pred_first_id": 23048,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.21983,
+                  "first_prob": 6.3e-05,
+                  "first_rank": 2059,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 2.45323,
+                  "first_prob": 0.086015,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.86794,
+                  "first_prob": 3e-06,
+                  "first_rank": 6305,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.83936,
+                  "first_prob": 0.023056,
+                  "first_rank": 5,
+                  "pred_first_id": 7202,
+                  "tgt_first_id": 1283
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 6.4227,
+              "mean_first_prob": 0.02091,
+              "median_first_rank": 1707.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.24067,
+                  "first_prob": 1e-06,
+                  "first_rank": 13737,
+                  "pred_first_id": 281,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.25898,
+                  "first_prob": 0.000117,
+                  "first_rank": 1271,
+                  "pred_first_id": 2516,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.70641,
+                  "first_prob": 8e-06,
+                  "first_rank": 3847,
+                  "pred_first_id": 22921,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.15123,
+                  "first_prob": 0.003182,
+                  "first_rank": 32,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.89042,
+                  "first_prob": 6.3e-05,
+                  "first_rank": 2144,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.16209,
+                  "first_prob": 0.000105,
+                  "first_rank": 742,
+                  "pred_first_id": 4753,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.2509,
+                  "first_prob": 3.6e-05,
+                  "first_rank": 2166,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 1.95049,
+                  "first_prob": 0.142205,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.11742,
+                  "first_prob": 5e-06,
+                  "first_rank": 4124,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.49844,
+                  "first_prob": 0.063361,
+                  "first_rank": 2,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 1283
+                }
+              ]
+            }
+          },
+          "early_stream_2k": {
+            "nll": 1.62292,
+            "ppl": 5.068
+          },
+          "wikitext2_4k": {
+            "nll": 2.35014,
+            "ppl": 10.487
+          }
+        }
+      },
+      "stitch_fisher_orth_1p5e3_64k": {
+        "arm": "stitch_w32",
+        "T": 65536,
+        "lr": 0.0015,
+        "overall_nll": 1.76562,
+        "overall_ppl": 5.845,
+        "h1_nll": 1.97146,
+        "h2_nll": 1.55978,
+        "q_nlls": [
+          1.89032,
+          2.05261,
+          2.19371,
+          0.92584
+        ],
+        "q4_ppl": 2.524,
+        "octile_nlls": [
+          1.9759,
+          1.8047,
+          1.8827,
+          2.2225,
+          2.3315,
+          2.0559,
+          1.2086,
+          0.6431
+        ],
+        "wall_s": 157.73,
+        "tok_s": 415.5,
+        "peak_alloc_mib": 3272.61,
+        "peak_res_mib": 3332.0,
+        "finite": true,
+        "norm_trace": [
+          {
+            "tok": 4096,
+            "max_abs_A": 0.10936,
+            "frob_A": 11.5859
+          },
+          {
+            "tok": 8192,
+            "max_abs_A": 0.19396,
+            "frob_A": 18.9837
+          },
+          {
+            "tok": 12288,
+            "max_abs_A": 0.23868,
+            "frob_A": 24.4743
+          },
+          {
+            "tok": 16384,
+            "max_abs_A": 0.29637,
+            "frob_A": 28.922
+          },
+          {
+            "tok": 20480,
+            "max_abs_A": 0.34128,
+            "frob_A": 32.7578
+          },
+          {
+            "tok": 24576,
+            "max_abs_A": 0.33855,
+            "frob_A": 35.6051
+          },
+          {
+            "tok": 28672,
+            "max_abs_A": 0.43276,
+            "frob_A": 38.6952
+          },
+          {
+            "tok": 32768,
+            "max_abs_A": 0.46683,
+            "frob_A": 41.4574
+          },
+          {
+            "tok": 36864,
+            "max_abs_A": 0.55236,
+            "frob_A": 44.707
+          },
+          {
+            "tok": 40960,
+            "max_abs_A": 0.66219,
+            "frob_A": 47.6152
+          },
+          {
+            "tok": 45056,
+            "max_abs_A": 0.75896,
+            "frob_A": 49.5418
+          },
+          {
+            "tok": 49152,
+            "max_abs_A": 0.82109,
+            "frob_A": 52.1323
+          },
+          {
+            "tok": 53248,
+            "max_abs_A": 0.89118,
+            "frob_A": 54.9046
+          },
+          {
+            "tok": 57344,
+            "max_abs_A": 0.93148,
+            "frob_A": 55.8315
+          },
+          {
+            "tok": 61440,
+            "max_abs_A": 0.93383,
+            "frob_A": 56.4389
+          },
+          {
+            "tok": 65536,
+            "max_abs_A": 0.94992,
+            "frob_A": 57.4347
+          }
+        ],
+        "cons_stats": {
+          "chunks_triggered": 0,
+          "total_chunks": 2048,
+          "chunk_trigger_pct": 0.0,
+          "tokens_triggered": 0,
+          "token_trigger_pct": 0.0
+        },
+        "checkpoints": {},
+        "post_reset_eval": {
+          "single_1x_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 10.0,
+              "mean_ans_nll": 4.3594,
+              "mean_first_prob": 0.01681,
+              "median_first_rank": 229.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.55374,
+                  "first_prob": 5e-06,
+                  "first_rank": 6672,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.22276,
+                  "first_prob": 0.000477,
+                  "first_rank": 276,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.75058,
+                  "first_prob": 0.000847,
+                  "first_rank": 183,
+                  "pred_first_id": 1503,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.37217,
+                  "first_prob": 0.001094,
+                  "first_rank": 37,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.16027,
+                  "first_prob": 0.001791,
+                  "first_rank": 37,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.51405,
+                  "first_prob": 0.00403,
+                  "first_rank": 21,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.24487,
+                  "first_prob": 0.000263,
+                  "first_rank": 374,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 0.65781,
+                  "first_prob": 0.159449,
+                  "first_rank": 1,
+                  "pred_first_id": 390,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.31836,
+                  "first_prob": 0.000178,
+                  "first_rank": 591,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.79938,
+                  "first_prob": 3e-06,
+                  "first_rank": 12219,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 32752
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 4.5599,
+              "mean_first_prob": 0.00733,
+              "median_first_rank": 203.5,
+              "top5_pct": 10.0,
+              "per_needle": [
+                {
+                  "needle_id": "s01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.05944,
+                  "first_prob": 1e-06,
+                  "first_rank": 9172,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 618
+                },
+                {
+                  "needle_id": "s02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.01053,
+                  "first_prob": 0.001213,
+                  "first_rank": 175,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1720
+                },
+                {
+                  "needle_id": "s03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.43114,
+                  "first_prob": 0.000308,
+                  "first_rank": 536,
+                  "pred_first_id": 353,
+                  "tgt_first_id": 7612
+                },
+                {
+                  "needle_id": "s04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.68352,
+                  "first_prob": 0.000149,
+                  "first_rank": 144,
+                  "pred_first_id": 9946,
+                  "tgt_first_id": 270
+                },
+                {
+                  "needle_id": "s05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.17923,
+                  "first_prob": 0.001439,
+                  "first_rank": 23,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 1219
+                },
+                {
+                  "needle_id": "s06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.84086,
+                  "first_prob": 0.0079,
+                  "first_rank": 17,
+                  "pred_first_id": 13,
+                  "tgt_first_id": 46456
+                },
+                {
+                  "needle_id": "s07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.44626,
+                  "first_prob": 0.000215,
+                  "first_rank": 433,
+                  "pred_first_id": 374,
+                  "tgt_first_id": 28089
+                },
+                {
+                  "needle_id": "s08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 0.95787,
+                  "first_prob": 0.061684,
+                  "first_rank": 3,
+                  "pred_first_id": 5449,
+                  "tgt_first_id": 390
+                },
+                {
+                  "needle_id": "s09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.9612,
+                  "first_prob": 0.000365,
+                  "first_rank": 232,
+                  "pred_first_id": 273,
+                  "tgt_first_id": 49128
+                },
+                {
+                  "needle_id": "s10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 8.02846,
+                  "first_prob": 0.0,
+                  "first_rank": 16400,
+                  "pred_first_id": 15,
+                  "tgt_first_id": 32752
+                }
+              ]
+            }
+          },
+          "early_multi_needles": {
+            "exact_prompt": {
+              "n": 10,
+              "exact_match_pct": 0.0,
+              "first_match_pct": 0.0,
+              "mean_ans_nll": 6.3358,
+              "mean_first_prob": 0.00998,
+              "median_first_rank": 964.5,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 6.66157,
+                  "first_prob": 3e-06,
+                  "first_rank": 8044,
+                  "pred_first_id": 253,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.45709,
+                  "first_prob": 0.000376,
+                  "first_rank": 556,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.16967,
+                  "first_prob": 1.4e-05,
+                  "first_rank": 3768,
+                  "pred_first_id": 1925,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.30522,
+                  "first_prob": 0.001398,
+                  "first_rank": 98,
+                  "pred_first_id": 1024,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.65284,
+                  "first_prob": 0.0001,
+                  "first_rank": 1373,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.3726,
+                  "first_prob": 0.000628,
+                  "first_rank": 186,
+                  "pred_first_id": 23048,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.22601,
+                  "first_prob": 6.1e-05,
+                  "first_rank": 2070,
+                  "pred_first_id": 611,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 2.64105,
+                  "first_prob": 0.071286,
+                  "first_rank": 1,
+                  "pred_first_id": 30327,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 13.08561,
+                  "first_prob": 2e-06,
+                  "first_rank": 6989,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.78606,
+                  "first_prob": 0.02597,
+                  "first_rank": 3,
+                  "pred_first_id": 7202,
+                  "tgt_first_id": 1283
+                }
+              ]
+            },
+            "para_prompt": {
+              "n": 10,
+              "exact_match_pct": 10.0,
+              "first_match_pct": 20.0,
+              "mean_ans_nll": 6.5035,
+              "mean_first_prob": 0.02041,
+              "median_first_rank": 1407.0,
+              "top5_pct": 20.0,
+              "per_needle": [
+                {
+                  "needle_id": "m01",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 7.4182,
+                  "first_prob": 0.0,
+                  "first_rank": 15136,
+                  "pred_first_id": 281,
+                  "tgt_first_id": 18373
+                },
+                {
+                  "needle_id": "m02",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.25471,
+                  "first_prob": 0.000136,
+                  "first_rank": 1174,
+                  "pred_first_id": 2516,
+                  "tgt_first_id": 11414
+                },
+                {
+                  "needle_id": "m03",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 11.88593,
+                  "first_prob": 7e-06,
+                  "first_rank": 4080,
+                  "pred_first_id": 22921,
+                  "tgt_first_id": 48104
+                },
+                {
+                  "needle_id": "m04",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 3.22624,
+                  "first_prob": 0.00312,
+                  "first_rank": 36,
+                  "pred_first_id": 247,
+                  "tgt_first_id": 4198
+                },
+                {
+                  "needle_id": "m05",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 4.73396,
+                  "first_prob": 8.5e-05,
+                  "first_rank": 1640,
+                  "pred_first_id": 346,
+                  "tgt_first_id": 18512
+                },
+                {
+                  "needle_id": "m06",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 9.51632,
+                  "first_prob": 7.4e-05,
+                  "first_rank": 975,
+                  "pred_first_id": 4753,
+                  "tgt_first_id": 33871
+                },
+                {
+                  "needle_id": "m07",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 5.30832,
+                  "first_prob": 3.1e-05,
+                  "first_rank": 2276,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40776
+                },
+                {
+                  "needle_id": "m08",
+                  "exact_match": true,
+                  "first_match": true,
+                  "ans_nll": 2.05015,
+                  "first_prob": 0.128716,
+                  "first_rank": 1,
+                  "pred_first_id": 32297,
+                  "tgt_first_id": 32297
+                },
+                {
+                  "needle_id": "m09",
+                  "exact_match": false,
+                  "first_match": false,
+                  "ans_nll": 12.27298,
+                  "first_prob": 5e-06,
+                  "first_rank": 4489,
+                  "pred_first_id": 14,
+                  "tgt_first_id": 40664
+                },
+                {
+                  "needle_id": "m10",
+                  "exact_match": false,
+                  "first_match": true,
+                  "ans_nll": 3.36804,
+                  "first_prob": 0.071963,
+                  "first_rank": 1,
+                  "pred_first_id": 1283,
+                  "tgt_first_id": 1283
+                }
+              ]
+            }
+          },
+          "early_stream_2k": {
+            "nll": 1.59284,
+            "ppl": 4.918
+          },
+          "wikitext2_4k": {
+            "nll": 2.2705,
+            "ppl": 9.684
+          }
+        }
+      }
+    },
+    "max_early_needle_pos": 16000
+  },
+  "max_early_needle_pos": 16000,
+  "wall_s": 787.69
+}

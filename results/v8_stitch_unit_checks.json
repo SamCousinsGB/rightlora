@@ -1,0 +1,132 @@
+{
+  "benchmark": "v8_stitch_unit_checks",
+  "description": "CPU fp64 endpoint exactness (w=1 == 0-hop, w=T == Full BPTT) and forward-invariance verification for Proposition 1 (RightLoRA-Stitch-w), including alpha != r scaling check.",
+  "timestamp_utc": "2026-12-25T18:18:12.283434+00:00",
+  "torch_version": "2.16.0+cpu",
+  "core_protocol_sha256_all_verified": true,
+  "core_protocol_sha256": {
+    "src/rightlora/__init__.py": {
+      "expected": "ac9511d232ca27d02264ac75c9a1e8b10a229cb7ae30dfdd380895530ab98864",
+      "actual": "ac9511d232ca27d02264ac75c9a1e8b10a229cb7ae30dfdd380895530ab98864",
+      "match": true
+    },
+    "src/rightlora/cells.py": {
+      "expected": "75f1b640834ab211ed40e8ba4bb2e6e380b35967bc86a5a58456e704143d6bf6",
+      "actual": "75f1b640834ab211ed40e8ba4bb2e6e380b35967bc86a5a58456e704143d6bf6",
+      "match": true
+    },
+    "src/rightlora/adapters.py": {
+      "expected": "2d0dc79abb9f62e147f0976c2f667bd04350ff5a90472de43e9310498532d635",
+      "actual": "2d0dc79abb9f62e147f0976c2f667bd04350ff5a90472de43e9310498532d635",
+      "match": true
+    },
+    "src/rightlora/fast_cpp.py": {
+      "expected": "667ef96aaa64443f9843bddf251aa695ff951d4c2a99405c6f1041fce9f6affe",
+      "actual": "667ef96aaa64443f9843bddf251aa695ff951d4c2a99405c6f1041fce9f6affe",
+      "match": true
+    },
+    "src/rightlora/verify.py": {
+      "expected": "85351a6df7b706110f7ef7a74c2acaf3d19706ed5296482887167c3923d022e4",
+      "actual": "85351a6df7b706110f7ef7a74c2acaf3d19706ed5296482887167c3923d022e4",
+      "match": true
+    },
+    "csrc/rightlora_avx2_kernel.cpp": {
+      "expected": "7f0e2cd6bab55e19d182dc6fadd7645f70ae390d4d03e30880efadd6eb5cb9a1",
+      "actual": "7f0e2cd6bab55e19d182dc6fadd7645f70ae390d4d03e30880efadd6eb5cb9a1",
+      "match": true
+    }
+  },
+  "extension_modules_sha256": {
+    "src/p3_crosslayer.py": "d7cd60ee77bde881b29fef300ef79ac903f1807af2ee84cd58191c57308b4e0a",
+    "src/p3_infinite_memory.py": "0804a11b204091746a928cc97b4b28be0014ab3fececd35aef76cdeb97fcc764",
+    "scripts/p3_unit_checks.py": "97643ef8c001970ca8c04abcc7f9ffc44c1c41111d5a146e4b9eea26165f5050"
+  },
+  "stitch_fp64_r3_alpha3": {
+    "architecture": "4L nonlinear Mamba-2 (RightActionLM, Pre-RMSNorm + SiLU + GELU MLP)",
+    "dtype": "float64",
+    "device": "cpu",
+    "seed": 42,
+    "T": 16,
+    "M": 2,
+    "P": 8,
+    "k": 8,
+    "r": 3,
+    "alpha": 3.0,
+    "lora_scale": 1.0,
+    "w1_vs_0hop_max_rel_err": 2.862329387462943e-15,
+    "w1_vs_0hop_per_layer_rel_err": [
+      2.862329387462943e-15,
+      1.091065008511568e-15,
+      1.9072899284819266e-15,
+      2.8133484254748652e-15
+    ],
+    "wT_vs_full_bptt_max_rel_err": 0.0,
+    "wT_vs_full_bptt_per_layer_rel_err": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "w4_top_layer_vs_full_bptt_rel_err": 2.748118364179184e-16,
+    "w4_per_layer_cos_vs_bptt": [
+      -0.178994647865065,
+      0.8396055906874527,
+      0.9955666869904835,
+      1.0000000000000002
+    ],
+    "forward_max_abs_logit_diff_w4_vs_bptt": 0.0,
+    "forward_loss_abs_diff_vs_bptt": {
+      "w1": 8.881784197001252e-16,
+      "w4": 4.440892098500626e-16,
+      "wT": 0.0,
+      "0hop": 8.881784197001252e-16
+    },
+    "PASS": true
+  },
+  "stitch_fp64_r3_alpha7p5": {
+    "architecture": "4L nonlinear Mamba-2 (RightActionLM, Pre-RMSNorm + SiLU + GELU MLP)",
+    "dtype": "float64",
+    "device": "cpu",
+    "seed": 42,
+    "T": 16,
+    "M": 2,
+    "P": 8,
+    "k": 8,
+    "r": 3,
+    "alpha": 7.5,
+    "lora_scale": 2.5,
+    "w1_vs_0hop_max_rel_err": 1.976059906122622e-15,
+    "w1_vs_0hop_per_layer_rel_err": [
+      1.6825713786982018e-15,
+      8.145009256832008e-16,
+      1.2327814515940676e-15,
+      1.976059906122622e-15
+    ],
+    "wT_vs_full_bptt_max_rel_err": 0.0,
+    "wT_vs_full_bptt_per_layer_rel_err": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "w4_top_layer_vs_full_bptt_rel_err": 2.6283500190730293e-16,
+    "w4_per_layer_cos_vs_bptt": [
+      -0.16225850698233832,
+      0.8958542022766622,
+      0.9932988803578476,
+      1.0
+    ],
+    "forward_max_abs_logit_diff_w4_vs_bptt": 0.0,
+    "forward_loss_abs_diff_vs_bptt": {
+      "w1": 4.440892098500626e-16,
+      "w4": 0.0,
+      "wT": 0.0,
+      "0hop": 0.0
+    },
+    "PASS": true
+  },
+  "verdict": {
+    "PASS": true,
+    "gate_fp64_rel_err": 1e-13
+  }
+}

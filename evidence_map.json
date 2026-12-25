@@ -1,0 +1,734 @@
+{
+  "manuscript": "paper_v8/main.tex",
+  "title": "RightLoRA: Constant-Memory Value-Path Credit for Matrix-State Language Models",
+  "target_venue": "TMLR",
+  "protocol_file": "configs/protocol_rightlora.json",
+  "protocol_manifest": "configs/protocol_rightlora.json",
+  "extension_modules_sha256": {
+    "src/p3_crosslayer.py": "d7cd60ee77bde881b29fef300ef79ac903f1807af2ee84cd58191c57308b4e0a",
+    "src/p3_infinite_memory.py": "0804a11b204091746a928cc97b4b28be0014ab3fececd35aef76cdeb97fcc764",
+    "scripts/p3_unit_checks.py": "97643ef8c001970ca8c04abcc7f9ffc44c1c41111d5a146e4b9eea26165f5050"
+  },
+  "reproduce_guide": "paper_v8/REPRODUCE.md",
+  "generator_script": "scripts/generate_v8_figures_and_tables.py",
+  "verifier_script": "scripts/verify_v8_paper_numbers.py",
+  "unit_test_script": "tests/test_rightlora_exactness.py",
+  "stitch_unit_check_script": "scripts/v8_log_stitch_unit_checks.py",
+  "theorems": {
+    "thm:right_action": {
+      "label": "Theorem 1 (Right-Action Value-Path Factorization and Exact Online LoRA-FA)",
+      "proof_section": "Appendix A.1 (app:proof_thm1)",
+      "empirical_checks": [
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part1_single_layer_exactness"
+        },
+        {
+          "log": "results/v7_r1_controls.json",
+          "key": "control2_nondegenerate_mlstm_eq77"
+        },
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3a_bptt_exactness_and_alignment"
+        },
+        {
+          "log": "results/v7_scale_1b_check.json",
+          "key": "models/mamba2_1.3b/alignment/fp64_exact_check"
+        },
+        {
+          "log": "results/v7_chunkwise_gpu_bench.json",
+          "key": "part_a_exactness_gpu"
+        }
+      ]
+    },
+    "thm:commutant": {
+      "label": "Theorem 2 (Necessity via Commutant and Krylov Characterization)",
+      "proof_section": "Appendix A.2 (app:proof_thm2)",
+      "empirical_checks": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partD_ablations/D3_hop_and_frozen_B"
+        }
+      ]
+    },
+    "thm:multilayer_bias": {
+      "label": "Theorem 3 (Multi-Layer Hop Complexity and Analytic Bias Bounds)",
+      "proof_section": "Appendix A.3 (app:proof_thm3)",
+      "empirical_checks": [
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part2_stacked_nonlinear_cosines"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partD_ablations/D2_depth_sweep"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partD_ablations/D3_hop_and_frozen_B"
+        }
+      ]
+    },
+    "thm:lazy_skip": {
+      "label": "Theorem 4 (Exact Lazy Event-Driven Trace Skipping)",
+      "proof_section": "Appendix A.4 (app:proof_thm4)",
+      "empirical_checks": [
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part3_batch1_cpu_speed/mamba2_130m_layer_lazy_skip"
+        }
+      ]
+    },
+    "prop:stitch_w": {
+      "label": "Proposition 1 (RightLoRA-Stitch-w: Boundary-Stitched Adjoint-Eligibility Transport)",
+      "proof_section": "Appendix A.5 (app:proof_stitch)",
+      "empirical_checks": [
+        {
+          "log": "results/v8_stitch_unit_checks.json",
+          "key": "stitch_fp64_r3_alpha3/w1_vs_0hop_max_rel_err"
+        },
+        {
+          "log": "results/v8_stitch_unit_checks.json",
+          "key": "stitch_fp64_r3_alpha3/wT_vs_full_bptt_max_rel_err"
+        },
+        {
+          "log": "results/v8_stitch_unit_checks.json",
+          "key": "stitch_fp64_r3_alpha7p5/PASS"
+        },
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "mamba2_1.3b_fp32/methods/stitch_w32"
+        },
+        {
+          "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+          "key": "part2_1b/reset2048_stitch_w32/held_out"
+        }
+      ]
+    }
+  },
+  "figures": {
+    "fig1_right_action_diagram": {
+      "pdf": "paper_v8/figures/fig1_right_action_diagram.pdf",
+      "png": "paper_v8/figures/fig1_right_action_diagram.png",
+      "logs": [
+        "results/v7_suite3_pretrained_llm_cpu.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3a_measured_ram_and_cpu_speed"
+        }
+      ]
+    },
+    "fig2_mqar_and_codelm": {
+      "pdf": "paper_v8/figures/fig2_mqar_and_codelm.pdf",
+      "png": "paper_v8/figures/fig2_mqar_and_codelm.png",
+      "logs": [
+        "results/v7_suite2_streaming_benchmarks.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partA_mqar_shift"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partB_codelm_shift"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partC_real_text_streaming"
+        }
+      ]
+    },
+    "fig3_ablations_depth_rank_frozenB": {
+      "pdf": "paper_v8/figures/fig3_ablations_depth_rank_frozenB.pdf",
+      "png": "paper_v8/figures/fig3_ablations_depth_rank_frozenB.png",
+      "logs": [
+        "results/v7_suite2_streaming_benchmarks.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partD_ablations"
+        }
+      ]
+    },
+    "fig4_pretrained_llm_live_cpu": {
+      "pdf": "paper_v8/figures/fig4_pretrained_llm_live_cpu.pdf",
+      "png": "paper_v8/figures/fig4_pretrained_llm_live_cpu.png",
+      "logs": [
+        "results/v7_suite3_pretrained_llm_cpu.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3a_bptt_exactness_and_alignment"
+        },
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3a_measured_ram_and_cpu_speed"
+        },
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3b1_wikitext2_long_range_schema_shift"
+        }
+      ]
+    },
+    "fig5_scale_1b_and_gpu_ood": {
+      "pdf": "paper_v8/figures/fig5_scale_1b_and_gpu_ood.pdf",
+      "png": "paper_v8/figures/fig5_scale_1b_and_gpu_ood.png",
+      "logs": [
+        "results/v7_scale_1b_check.json",
+        "results/v7_ood_long_stream.json",
+        "results/v7_chunkwise_gpu_bench.json",
+        "results/v7_gpu_1b_live_adapt.json",
+        "results/v7_gpu_1b_en_and_ckpt.json",
+        "results/v7_r2_controls.json",
+        "results/v7_r3_w32_baselines.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_scale_1b_check.json",
+          "key": "models/mamba2_1.3b/alignment/fp32_induction_span64"
+        },
+        {
+          "log": "results/v7_scale_1b_check.json",
+          "key": "models/rwkv7_1.5b/alignment/fp32_induction_span64"
+        },
+        {
+          "log": "results/v7_ood_long_stream.json",
+          "key": "held_out_n10_summary/arms"
+        },
+        {
+          "log": "results/v7_gpu_1b_live_adapt.json",
+          "key": "step2_held_out_evaluation/arms"
+        },
+        {
+          "log": "results/v7_gpu_1b_live_adapt.json",
+          "key": "step3_vram_scaling_ladder"
+        },
+        {
+          "log": "results/v7_gpu_1b_en_and_ckpt.json",
+          "key": "part1_checkpointed_tbptt_ladder"
+        },
+        {
+          "log": "results/v7_chunkwise_gpu_bench.json",
+          "key": "part_b_gpu_benchmarks/full_multilayer_vram_and_speed/7B-shape"
+        },
+        {
+          "log": "results/v7_r2_controls.json",
+          "key": "control_b_periodic_state_reset_2048/part_d_1b_basque_n10_adaptive_under_reset2048/arms"
+        },
+        {
+          "log": "results/v7_r2_controls.json",
+          "key": "control_c_ckpt_tbptt_segment_ablation"
+        },
+        {
+          "log": "results/v7_r2_controls.json",
+          "key": "control_d_tbptt_w128_1b_basque/held_out_n10_summary"
+        },
+        {
+          "log": "results/v7_r3_w32_baselines.json",
+          "key": "part1_1b_basque_tbptt_w32_reset2048/held_out_n10_summary"
+        },
+        {
+          "log": "results/v7_r3_w32_baselines.json",
+          "key": "part2_130m_basque_tbptt_w32_unreset/held_out_n10_summary"
+        }
+      ]
+    },
+    "fig6_stitch_and_64k": {
+      "pdf": "paper_v8/figures/fig6_stitch_and_64k.pdf",
+      "png": "paper_v8/figures/fig6_stitch_and_64k.png",
+      "logs": [
+        "results/p3_gate2a_exact_paper2_induction.json",
+        "results/p3_gate2b_basque8k_stitch_gpu.json",
+        "results/p3_gate2b_fair_controls_and_en8k.json",
+        "results/p3_shota_gate3_64k.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "mamba2_1.3b_fp32/methods/stitch_w32"
+        },
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "rwkv7_1.5b_bf16/methods/stitch_w32"
+        },
+        {
+          "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+          "key": "part2_1b/unreset_stitch_w32/held_out"
+        },
+        {
+          "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+          "key": "part2_1b/reset2048_stitch_w32/held_out"
+        },
+        {
+          "log": "results/p3_gate2b_fair_controls_and_en8k.json",
+          "key": "part_b_english_8k"
+        },
+        {
+          "log": "results/p3_shota_gate3_64k.json",
+          "key": "arms/stitch_fisher_orth_1p5e3_64k/post_reset_eval"
+        },
+        {
+          "log": "results/p3_shota_gate3_64k.json",
+          "key": "stream2_disjoint/arms/stitch_fisher_orth_1p5e3_64k/post_reset_eval"
+        }
+      ]
+    }
+  },
+  "tables": {
+    "tab:right_action_family": {
+      "tex": "paper_v8/main.tex",
+      "logs": [
+        "configs/protocol_rightlora.json"
+      ],
+      "source_keys": [
+        {
+          "log": "configs/protocol_rightlora.json",
+          "key": "scientific_invariants"
+        }
+      ]
+    },
+    "tab:prior_art": {
+      "tex": "paper_v8/tables/tab2_prior_art.tex",
+      "logs": [],
+      "source_keys": []
+    },
+    "tab:suite1_exactness": {
+      "tex": "paper_v8/tables/tab3_suite1_exactness.tex",
+      "logs": [
+        "results/v7_suite1_exactness_and_speed.json",
+        "results/v7_r1_controls.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part1_single_layer_exactness"
+        },
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part2_stacked_nonlinear_cosines"
+        },
+        {
+          "log": "results/v7_r1_controls.json",
+          "key": "control2_nondegenerate_mlstm_eq77"
+        }
+      ]
+    },
+    "tab:suite1_speed_ram": {
+      "tex": "paper_v8/tables/tab4_suite1_speed_ram.tex",
+      "logs": [
+        "results/v7_suite1_exactness_and_speed.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part3_batch1_cpu_speed"
+        },
+        {
+          "log": "results/v7_suite1_exactness_and_speed.json",
+          "key": "part4_ram_footprints"
+        }
+      ]
+    },
+    "tab:suite2_mqar": {
+      "tex": "paper_v8/tables/tab5_suite2_mqar.tex",
+      "logs": [
+        "results/v7_suite2_streaming_benchmarks.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partA_mqar_shift"
+        }
+      ]
+    },
+    "tab:suite2_codelm_realtext": {
+      "tex": "paper_v8/tables/tab6_suite2_codelm_realtext.tex",
+      "logs": [
+        "results/v7_suite2_streaming_benchmarks.json",
+        "results/v7_r1_controls.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partB_codelm_shift"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partC_real_text_streaming"
+        },
+        {
+          "log": "results/v7_r1_controls.json",
+          "key": "control1_codelm_lr_and_carryover"
+        }
+      ]
+    },
+    "tab:suite2_ablations": {
+      "tex": "paper_v8/tables/tab7_suite2_ablations.tex",
+      "logs": [
+        "results/v7_suite2_streaming_benchmarks.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "partD_ablations"
+        }
+      ]
+    },
+    "tab:suite3_pretrained": {
+      "tex": "paper_v8/tables/tab8_suite3_pretrained.tex",
+      "logs": [
+        "results/v7_suite3_pretrained_llm_cpu.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3b1_wikitext2_long_range_schema_shift"
+        },
+        {
+          "log": "results/v7_suite3_pretrained_llm_cpu.json",
+          "key": "test3b2_unmodified_ood_basque_wikipedia"
+        }
+      ]
+    },
+    "tab:suite3_lr_fairness": {
+      "tex": "paper_v8/tables/tab9_suite3_lr_fairness.tex",
+      "logs": [
+        "results/v7_suite3_lr_fairness.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_suite3_lr_fairness.json",
+          "key": "test3b1_dev_selected_lrs"
+        },
+        {
+          "log": "results/v7_suite3_lr_fairness.json",
+          "key": "test3b1_heldout_reeval_51001_51005"
+        },
+        {
+          "log": "results/v7_suite3_lr_fairness.json",
+          "key": "test3b2_dev_selected_lrs"
+        },
+        {
+          "log": "results/v7_suite3_lr_fairness.json",
+          "key": "test3b2_heldout_reeval_5_basque_docs"
+        },
+        {
+          "log": "results/v7_suite3_lr_fairness.json",
+          "key": "rwkv7_s51002_diagnostic"
+        }
+      ]
+    },
+    "tab:protocol_and_lrs": {
+      "tex": "paper_v8/tables/tab10_protocol_and_lrs.tex",
+      "logs": [
+        "configs/protocol_rightlora.json",
+        "results/v7_suite2_streaming_benchmarks.json"
+      ],
+      "source_keys": [
+        {
+          "log": "configs/protocol_rightlora.json",
+          "key": "frozen_sha256"
+        },
+        {
+          "log": "results/v7_suite2_streaming_benchmarks.json",
+          "key": "dev_tuned_lrs"
+        }
+      ]
+    },
+    "tab:r1_controls": {
+      "tex": "paper_v8/tables/tab11_r1_controls.tex",
+      "logs": [
+        "results/v7_r1_controls.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_r1_controls.json",
+          "key": "control1_codelm_lr_and_carryover"
+        },
+        {
+          "log": "results/v7_r1_controls.json",
+          "key": "control2_nondegenerate_mlstm_eq77"
+        }
+      ]
+    },
+    "tab:scale1b_gpu_chunk": {
+      "tex": "paper_v8/tables/tab12_scale1b_and_gpu_chunk.tex",
+      "logs": [
+        "results/v7_scale_1b_check.json",
+        "results/v7_chunkwise_gpu_bench.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_scale_1b_check.json",
+          "key": "models/mamba2_1.3b/ram/ram_measured"
+        },
+        {
+          "log": "results/v7_scale_1b_check.json",
+          "key": "models/rwkv7_1.5b/ram/ram_measured"
+        },
+        {
+          "log": "results/v7_chunkwise_gpu_bench.json",
+          "key": "part_b_gpu_benchmarks/full_multilayer_vram_and_speed"
+        }
+      ]
+    },
+    "tab:ood8k_results": {
+      "tex": "paper_v8/tables/tab13_ood8k_130m_and_1b_gpu.tex",
+      "logs": [
+        "results/v7_ood_long_stream.json",
+        "results/v7_gpu_1b_live_adapt.json",
+        "results/v7_gpu_1b_en_and_ckpt.json",
+        "results/v7_r2_controls.json",
+        "results/v7_r3_w32_baselines.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v7_ood_long_stream.json",
+          "key": "held_out_n10_summary"
+        },
+        {
+          "log": "results/v7_gpu_1b_live_adapt.json",
+          "key": "step2_held_out_evaluation"
+        },
+        {
+          "log": "results/v7_gpu_1b_en_and_ckpt.json",
+          "key": "part2_english_technical_streaming/held_out_evaluation"
+        },
+        {
+          "log": "results/v7_r2_controls.json",
+          "key": "control_b_periodic_state_reset_2048"
+        },
+        {
+          "log": "results/v7_r2_controls.json",
+          "key": "control_d_tbptt_w128_1b_basque"
+        },
+        {
+          "log": "results/v7_r3_w32_baselines.json",
+          "key": "part1_1b_basque_tbptt_w32_reset2048"
+        },
+        {
+          "log": "results/v7_r3_w32_baselines.json",
+          "key": "part2_130m_basque_tbptt_w32_unreset"
+        }
+      ]
+    },
+    "tab:stitch_and_64k": {
+      "tex": "paper_v8/tables/tab14_stitch_and_64k.tex",
+      "logs": [
+        "results/v8_stitch_unit_checks.json",
+        "results/p3_gate2a_exact_paper2_induction.json",
+        "results/p3_gate2b_basque8k_stitch_gpu.json",
+        "results/p3_gate2b_fair_controls_and_en8k.json",
+        "results/p3_shota_gate2_32k.json",
+        "results/p3_shota_gate3_64k.json"
+      ],
+      "source_keys": [
+        {
+          "log": "results/v8_stitch_unit_checks.json",
+          "key": "verdict/PASS"
+        },
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "mamba2_1.3b_fp32/methods"
+        },
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "mamba2_130m_fp32/methods"
+        },
+        {
+          "log": "results/p3_gate2a_exact_paper2_induction.json",
+          "key": "rwkv7_1.5b_bf16/methods"
+        },
+        {
+          "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+          "key": "part1_130m_unreset/stitch_w32/held_out"
+        },
+        {
+          "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+          "key": "part2_1b/vram_ladder_stitch_w32"
+        },
+        {
+          "log": "results/p3_gate2b_fair_controls_and_en8k.json",
+          "key": "part_a_basque_fair_control"
+        },
+        {
+          "log": "results/p3_gate2b_fair_controls_and_en8k.json",
+          "key": "part_b_english_8k"
+        },
+        {
+          "log": "results/p3_shota_gate2_32k.json",
+          "key": "arms/stitch_w32_1p5e3_ckpt16k/post_reset_eval"
+        },
+        {
+          "log": "results/p3_shota_gate2_32k.json",
+          "key": "arms/stitch_fisher_orth_1p5e3/post_reset_eval"
+        },
+        {
+          "log": "results/p3_shota_gate3_64k.json",
+          "key": "arms"
+        },
+        {
+          "log": "results/p3_shota_gate3_64k.json",
+          "key": "stream2_disjoint/arms"
+        }
+      ]
+    }
+  },
+  "headline_claims": [
+    {
+      "id": "claim_s1_exactness_600",
+      "description": "600/600 exact single-layer runs across 5 cells up to T=4000 incl. Beck Eq. 77 mLSTM in src/rightlora/cells.py (fp64 <= 2.89e-15, T=4000 <= 2.06e-15, fp32 <= 1.65e-6)",
+      "log": "results/v7_suite1_exactness_and_speed.json",
+      "key": "part1_single_layer_exactness/verdict/PASS"
+    },
+    {
+      "id": "claim_r1_mlstm_nondegenerate",
+      "description": "120/120 non-degenerate log-stabilized Beck Eq. (77) mLSTM exactness runs (fp64 <= 1.28e-15, fp32 <= 8.27e-7, min exp(i-m) = 0.1686)",
+      "log": "results/v7_r1_controls.json",
+      "key": "control2_nondegenerate_mlstm_eq77/verdict/PASS"
+    },
+    {
+      "id": "claim_s1_avx2_speed",
+      "description": "AVX2 microkernels 0.33-0.63 us/step (68-81x vs unfused PyTorch eager), lazy skip 18.19x at 5% active, <0.3 MiB live RAM vs 320.24 MiB Full BPTT",
+      "log": "results/v7_suite1_exactness_and_speed.json",
+      "key": "part3_batch1_cpu_speed/mamba2_130m_layer_lazy_skip/active_fractions/5%/speedup_vs_dense_cpp"
+    },
+    {
+      "id": "claim_s2_mqar_48of48",
+      "description": "48/48 Holm-corrected paired-t tests vs four online baselines on multi-architecture MQAR-Shift (max p_holm_t = 0.04996)",
+      "log": "results/v7_suite2_streaming_benchmarks.json",
+      "key": "partA_mqar_shift/global_holm_vs_baselines/family_size"
+    },
+    {
+      "id": "claim_s2_codelm_carryover",
+      "description": "CodeLM-Shift persistent Xi_t beats Block-BPTT and block-reset Xi_t (-0.139 to -0.297 BPT); resetting Xi_t at block boundaries eliminates the advantage",
+      "log": "results/v7_r1_controls.json",
+      "key": "control1_codelm_lr_and_carryover/per_arch_test_results/gated_deltanet/arms/ra_lora_0hop_block_reset_req_grid/tail100_bpt/mean"
+    },
+    {
+      "id": "claim_s2_d3_frozen_B_collapse",
+      "description": "Unfrozen-B d=0 collapses -54.5 to -60.5 pts on MQAR lag=128",
+      "log": "results/v7_suite2_streaming_benchmarks.json",
+      "key": "partD_ablations/D3_hop_and_frozen_B/gated_deltanet/mqar_k128/arms/ra_lora_unfrozen_B_d0/heldout_acc/mean"
+    },
+    {
+      "id": "claim_s2_d4_pure_sgd",
+      "description": "Pure SGD retains full RightLoRA margin (84.49% vs 15.51% GDN, 81.88% vs 9.84% Mamba-2)",
+      "log": "results/v7_suite2_streaming_benchmarks.json",
+      "key": "partD_ablations/D4_optimizer_ablation/gated_deltanet/mqar_k128/sgd/arms/ra_lora_0hop/heldout_acc/mean"
+    },
+    {
+      "id": "claim_s3_pretrained_ram_and_acc",
+      "description": "Pretrained 12L RWKV-7-0.1B (0.28 MiB trace, 89.17% Q4) and 24L Mamba-2-130M (2.25 MiB trace, 88.33% Q4) win 5/5 held-out seeds on overall Acc/NLL",
+      "log": "results/v7_suite3_pretrained_llm_cpu.json",
+      "key": "test3b1_wikitext2_long_range_schema_shift/rwkv7_0.1b/arms/ra_lora_xi/q4_acc/mean"
+    },
+    {
+      "id": "claim_s3_lr_fairness",
+      "description": "Independent baseline LR fairness confirms Mamba-2 peaks at 1.5e-3/5e-4, RWKV-7 dev-optimal d=0 (3e-3) scores 28.65% widening Xi lead to +32.60 pts (p_holm=0.0173), and RWKV-7 Basque at 1e-4 removes overshoot (2.8499 vs frozen 2.8490)",
+      "log": "results/v7_suite3_lr_fairness.json",
+      "key": "test3b1_heldout_reeval_51001_51005/rwkv7_0.1b__d0_online__lr_3.0e-03/overall_acc/mean"
+    },
+    {
+      "id": "claim_scale_1b_exact_and_ram",
+      "description": "Pretrained 48L Mamba-2-1.3B and 24L RWKV-7-1.5B fp64 exactness (1.08e-15 / 3.08e-16), prose alignment (+0.778/+0.791, upper-half +0.926..+0.952), trace RAM (12.0/1.5 MiB)",
+      "log": "results/v7_scale_1b_check.json",
+      "key": "models/mamba2_1.3b/alignment/fp32_prose_T64/all_layers_mean_cos_xi"
+    },
+    {
+      "id": "claim_ood8k_130m_10of10",
+      "description": "n=10 unseen 8,192-token Basque Wikipedia on 24L Mamba-2-130M: RightLoRA 93.52 PPL wins 10/10 vs Frozen (130.88), d=0 (104.36), TBPTT-w4 (100.54), including pre-drift Q1",
+      "log": "results/v7_ood_long_stream.json",
+      "key": "held_out_n10_summary/arms/ra_lora_xi/overall_ppl/mean"
+    },
+    {
+      "id": "claim_chunkwise_gpu_7b_vram",
+      "description": "AMD RX 7900 XTX vectorized chunkwise GPU scan: fp64 <= 2.40e-15, 64L 7B-shape 262.8/269.8 MiB flat (19.7x/17.2x vs seq GPU) vs Full-BPTT OOM at T=8192/16384",
+      "log": "results/v7_chunkwise_gpu_bench.json",
+      "key": "part_b_gpu_benchmarks/full_multilayer_vram_and_speed/7B-shape/cells/mamba2_ssd/16384/chunkwise_xi_c64/peak_vram_MiB"
+    },
+    {
+      "id": "claim_gpu_1b_live_adapt",
+      "description": "Live 48L Mamba-2-1.3B on RX 7900 XTX (n=10 8k Basque): RightLoRA 28.88 PPL beats d=0 (-8.3%, p_h5=0.00996) and w4 (-7.6%, p_h5=0.00207), ties w32 (28.47, p=0.140), beats SVD-B_r 10/10, flat 3.11 GiB VRAM vs OOM at w=2048",
+      "log": "results/v7_gpu_1b_live_adapt.json",
+      "key": "step2_held_out_evaluation/arms/rightlora_xi/overall_ppl/mean"
+    },
+    {
+      "id": "claim_gpu_1b_ckpt_and_en8k",
+      "description": "Live 48L Mamba-2-1.3B torch.utils.checkpoint TBPTT (C_sub=32) hits OOM at w=8192 (99.10 MiB/ch32, 1.97-2.39x slower than RightLoRA); n=6 8k English tech/code Q4 beats Frozen (p_holm=0.0224, 6/6) while TBPTT-w32 leads overall (9.89 vs 10.55 PPL, n.s. at n=6)",
+      "log": "results/v7_gpu_1b_en_and_ckpt.json",
+      "key": "part1_checkpointed_tbptt_ladder/first_checkpointed_oom_w"
+    },
+    {
+      "id": "claim_r2_control_a_hf_parity",
+      "description": "Control A: Exact fp32 parity vs official HF Mamba2ForCausalLM (chunk_size=256) at T=8192 on 130M (eu01 4.92105 vs 4.92105) and 1.3B (eu01 5.99530 vs 5.99530, eu02 6.53945 vs 6.53945), confirming authentic Mamba-2 state collapse",
+      "log": "results/v7_r2_controls.json",
+      "key": "control_a_hf_mamba2_parity/verdict/fp32_exact_parity_pass"
+    },
+    {
+      "id": "claim_r2_control_b_reset2048_1b_pure_ood",
+      "description": "Control B: Collapse-free 1.3B Basque adaptation under reset-every-2048 reaches 25.92 PPL (RightLoRA+r2048), beating Frozen+r2048 (27.78, 10/10, p_Holm=2.94e-5) and d=0+r2048 (26.76, 10/10, p_Holm=2.94e-5, 1.88x gain); at 130M un-reset RightLoRA (93.52) beats Frozen+r2048 (101.10, 10/10, p_Holm=2.09e-4)",
+      "log": "results/v7_r2_controls.json",
+      "key": "control_b_periodic_state_reset_2048/part_d_1b_basque_n10_adaptive_under_reset2048/arms/rightlora_xi_reset2048/overall_ppl/mean"
+    },
+    {
+      "id": "claim_r2_control_c_ckpt_segments",
+      "description": "Control C: Enlarging checkpointed TBPTT segments to C_sub=128/256 avoids w=8192 OOM (9.12-10.75 GiB) and raises throughput, yet still uses 2.93-3.46x RightLoRA's flat 3.11 GiB VRAM and defers updates until window end",
+      "log": "results/v7_r2_controls.json",
+      "key": "control_c_ckpt_tbptt_segment_ablation/c_sub_128_direct"
+    },
+    {
+      "id": "claim_r2_control_d_tbptt_w128",
+      "description": "Control D: Uncheckpointed TBPTT-w128 (accum=128, lr=1.5e-3) degrades to 36.04 PPL on 1.3B Basque (0/10 vs RightLoRA 28.88, 6-way p_Holm=0.00259; 0/10 vs w32 28.47), showing update-cadence vs horizon coupling",
+      "log": "results/v7_r2_controls.json",
+      "key": "control_d_tbptt_w128_1b_basque/held_out_n10_summary/overall_ppl/mean"
+    },
+    {
+      "id": "claim_r3_w32_reset2048_10of10_win",
+      "description": "Collapse-free 48L 1.3B reset-every-2048 Basque (n=10): RightLoRA+r2048 (25.92 PPL) beats matched TBPTT-w32+r2048 (26.23 PPL) on 10/10 articles overall (4-way p_Holm=1.75e-4, p_w,Holm=0.00781) and H2 (10/10, p_Holm=2.22e-4) in 48 MiB less VRAM",
+      "log": "results/v7_r3_w32_baselines.json",
+      "key": "part1_1b_basque_tbptt_w32_reset2048/held_out_n10_summary/overall_ppl/mean"
+    },
+    {
+      "id": "claim_r3_130m_w32_double_dissociation",
+      "description": "Un-reset 24L 130M Basque (n=10): RightLoRA beats all 5 baselines incl. TBPTT-w32 in pre-collapse Q1 (10/10, 5-way p_Holm=5.30e-5) and H1 (9/10, p_Holm=0.00397), whereas TBPTT-w32 wins during H2/Q4 state-stuffing collapse (10/10) and overall (89.18 vs 93.52 PPL, 9/10)",
+      "log": "results/v7_r3_w32_baselines.json",
+      "key": "part2_130m_basque_tbptt_w32_unreset/held_out_n10_summary/overall_ppl/mean"
+    },
+    {
+      "id": "claim_v8_stitch_fp64_unit_checks",
+      "description": "Proposition 1 CPU fp64 endpoint verification on 4L nonlinear Mamba-2: w=1 matches 0-hop to 2.862e-15 (1.976e-15 for alpha=7.5 != r=3) and w=T matches Full BPTT to 0.000e+00",
+      "log": "results/v8_stitch_unit_checks.json",
+      "key": "verdict/PASS"
+    },
+    {
+      "id": "claim_v8_stitch_induction_alignment",
+      "description": "RightLoRA-Stitch-w32 lifts pretrained 64-tok induction alignment to +0.8906 (48L Mamba-2-1.3B, L4 +0.0214 -> +0.8276; Stitch-w8 +0.8613 beats TBPTT-w32 +0.7328 at 4x smaller window), +0.8868 (24L 130M), and +0.7810 (24L RWKV-7-1.5B), while L0 plateaus at +0.4531 / +0.2527 where lag >= w",
+      "log": "results/p3_gate2a_exact_paper2_induction.json",
+      "key": "mamba2_1.3b_fp32/methods/stitch_w32/all_mean_cos"
+    },
+    {
+      "id": "claim_v8_stitch_live_8k_streaming",
+      "description": "Live RX 7900 XTX 8k streaming (flat 3.18 GiB VRAM, 3,257.19 -> 3,259.80 MiB): Stitch-w32 beats 0-hop and TBPTT-w32 on matched 1.5e-3 un-reset 1.3B Basque (27.65 vs 28.79 / 28.38 PPL, 10/10 p_Holm=0.00175 and 9/10 p_Holm=0.00320; ties w32 on original 2.0e-3 grid 6/10 p_Holm=0.0712), beats both on Reset-2048 Basque (25.83 vs 25.92 9/10 p_Holm=0.00558 and 26.23 10/10 p_Holm=1.24e-5), ties w32 on 130M Basque overall losing Q4 (2/10 p_t=0.0183), and beats TBPTT-w32 on English H2/Q4 (6/6 p_Holm<=0.0255; Q4 vs 0-hop 4/6 n.s. p_t=0.358; overall n.s. p_Holm=0.0602)",
+      "log": "results/p3_gate2b_basque8k_stitch_gpu.json",
+      "key": "part2_1b/unreset_stitch_w32/held_out/mean_overall_ppl"
+    },
+    {
+      "id": "claim_v8_64k_diag_fisher_exploratory",
+      "description": "Exploratory 65,536-token 4-segment multi-domain stress test (n=2 disjoint streams, 2,048 updates, flat 3.20 GiB VRAM): matched-LR Stitch-w32 gets lowest streaming PPL (6.24 / 5.64); 3x-LR Stitch-w32 + DiagFisher avoids WT2-test degradation (9.815 / 9.684 vs 9.891 Frozen) and reaches 2.812 / 4.918 Early-2k at 1.82x adapter norm (32k matched-LR diagnostic shows ungated Stitch-w32 2.518 vs DiagFisher 2.799 Early-2k at 12.929 vs 9.434 WT2), while 1x/5x verbatim needle EM stays 0-10%",
+      "log": "results/p3_shota_gate3_64k.json",
+      "key": "arms/stitch_fisher_orth_1p5e3_64k/post_reset_eval/wikitext2_4k/ppl"
+    },
+    {
+      "id": "claim_v8_32k_matched_lr_diagnostic",
+      "description": "32k matched-LR (1.5e-3) diagnostic showing ungated Stitch-w32 achieves lower Early-2k PPL (2.518 vs 2.799) while degrading WT2 to 12.929 vs 9.434 for DiagFisher, proving diagonal Fisher damping trades retention speed for calibration-domain stability",
+      "log": "results/p3_shota_gate2_32k.json",
+      "key": "arms/stitch_w32_1p5e3_ckpt16k/post_reset_eval/early_stream_2k/ppl"
+    }
+  ]
+}

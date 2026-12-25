@@ -25,6 +25,8 @@ jobs:
       - name: Run exactness tests & SHA-256 lock check
         run: |
           python tests/test_rightlora_exactness.py
+          python tests/test_stitch_mamba2.py
+          python scripts/p3_unit_checks.py
       - name: Run quickstart demo
         run: |
           python examples/quickstart.py

@@ -1,6 +1,7 @@
 # RightLoRA
 
 [![CI](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml/badge.svg)](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640126.svg)](https://doi.org/10.5281/zenodo.25640126)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Adapt Mamba-2, GLA, Gated DeltaNet, RWKV-7, and xLSTM-mLSTM online in constant `O(1)` memory, with optional local cross-layer credit via `RightLoRA-Stitch-w`.**
@@ -120,16 +121,20 @@ python scripts/p3_unit_checks.py
 
 ## Paper & Reproduction
 
+- Preprint (Zenodo DOI): [https://doi.org/10.5281/zenodo.25640126](https://doi.org/10.5281/zenodo.25640126)
 - Full experiment scripts, sealed JSON logs, and reproduction commands: [REPRODUCE.md](REPRODUCE.md)
 - Complete theorem-to-log provenance and extension SHA-256 digests: [evidence_map.json](evidence_map.json)
 - Six core files (`src/rightlora/*.py` + `csrc/rightlora_avx2_kernel.cpp`) are SHA-256-locked in `configs/protocol_rightlora.json`.
 
 ```bibtex
-@article{cousins2026rightlora,
-  title   = {RightLoRA: Constant-Memory Value-Path Credit for Matrix-State Language Models},
-  author  = {Cousins, Sam},
-  year    = {2026},
-  note    = {Preprint}
+@misc{cousins2026rightlora,
+  title     = {RightLoRA: Constant-Memory Value-Path Credit for Matrix-State Language Models},
+  author    = {Cousins, Sam},
+  year      = {2026},
+  month     = dec,
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25640126},
+  url       = {https://doi.org/10.5281/zenodo.25640126}
 }
 ```
 

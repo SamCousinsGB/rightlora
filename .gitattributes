@@ -1,0 +1,10 @@
+# Preserve exact LF line endings across OSes so SHA-256 file locks match on Windows, macOS, and Linux.
+*.py text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.json text eol=lf
+*.tex text eol=lf
+*.bib text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf

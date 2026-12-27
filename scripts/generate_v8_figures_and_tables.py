@@ -16,9 +16,12 @@ Reads ONLY sealed JSON outputs:
   - results/v7_gpu_1b_en_and_ckpt.json
   - results/v7_r2_controls.json
   - results/v7_r3_w32_baselines.json
+  - results/v8_130m_w32_matched5e4_control.json
+  - results/v8_audit_r2_controls.json
   - results/p3_gate2a_exact_paper2_induction.json
   - results/p3_gate2b_basque8k_stitch_gpu.json
   - results/p3_gate2b_fair_controls_and_en8k.json
+  - results/p3_shota_gate2_32k.json
   - results/p3_shota_gate3_64k.json
 
 Writes:
@@ -36,6 +39,7 @@ Zero hardcoded metrics, zero em dashes (U+2014 or '---'), colorblind-safe Okabe-
 
 from __future__ import annotations
 
+import argparse
 from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
@@ -50,6 +54,8 @@ for _ttf in (Path(matplotlib.get_data_path()) / "fonts" / "ttf").glob("*.ttf"):
     _fm.fontManager.addfont(str(_ttf))
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
+from matplotlib.legend_handler import HandlerTuple
+from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Patch
 import numpy as np
 
@@ -171,77 +177,80 @@ def write_tex(name: str, content: str) -> None:
 # ==============================================================================
 # FIGURE 1: Right-Action Commutativity Concept + O(1) vs O(w) Measured RAM
 # ==============================================================================
-def make_fig1(s1: Dict[str, Any], s3: Dict[str, Any]) -> None:
-    fig = plt.figure(figsize=(8.6, 3.75))
-    gs = GridSpec(1, 2, width_ratios=[1.44, 1.0], wspace=0.22)
+def make_fig1(s3: Dict[str, Any]) -> None:
+    fig = plt.figure(figsize=(8.6, 4.18))
+    gs = GridSpec(1, 2, width_ratios=[1.56, 1.0], wspace=0.25)
 
-    # --- Panel A: Conceptual Commutativity Diagram ---
+    # Panel A: Conceptual Commutativity Diagram
     ax = fig.add_subplot(gs[0, 0])
-    ax.set_xlim(0.0, 11.0)
-    ax.set_ylim(0.0, 6.4)
+    ax.set_xlim(0.0, 12.8)
+    ax.set_ylim(0.0, 6.65)
     ax.axis("off")
-    ax.set_title("A. Right-Action Commutativity & Exact $\\Xi_t$ Trace", loc="left", pad=5)
+    ax.set_title("A. Right-Action Commutativity & Exact $\\Xi_t$ Trace", loc="left", fontsize=10.2, pad=6)
 
-    def box(x, y, w, h, title, body, fc, ec, title_c=C_DARK, lw=1.25, tfs=7.6, bfs=7.1):
+    def box(x, y, w, h, title, body, fc, ec, title_c=C_DARK, lw=1.25, tfs=8.0, bfs=7.5):
         p = FancyBboxPatch(
             (x, y), w, h,
             boxstyle="round,pad=0.06,rounding_size=0.18",
             facecolor=fc, edgecolor=ec, linewidth=lw,
         )
         ax.add_patch(p)
-        ax.text(x + w / 2, y + h - 0.16, title, ha="center", va="top",
+        ax.text(x + w / 2, y + h - 0.14, title, ha="center", va="top",
                 fontsize=tfs, fontweight="bold", color=title_c)
-        ax.text(x + w / 2, y + (h - 0.48) / 2, body, ha="center", va="center",
-                fontsize=bfs, color=C_DARK, linespacing=1.28)
+        ax.text(x + w / 2, y + (h - 0.46) / 2, body, ha="center", va="center",
+                fontsize=bfs, color=C_DARK, linespacing=1.24)
 
     def arr(x1, y1, x2, y2, color=C_DARK, lw=1.35):
         a = FancyArrowPatch(
             (x1, y1), (x2, y2),
-            arrowstyle="-|>,head_length=4.8,head_width=2.8",
+            arrowstyle="-|>,head_length=5.0,head_width=3.0",
             color=color, linewidth=lw,
         )
         ax.add_patch(a)
 
-    # Top row: 3 generously padded boxes (total width 10.8)
-    box(0.10, 4.35, 2.50, 1.75, "LoRA-FA Input",
+    # Top row: 3 generously padded boxes (total x span 0.08..12.72)
+    box(0.08, 4.46, 2.72, 1.96, "LoRA-FA Input",
         "$u_t \\in \\mathbb{R}^{d_{\\mathrm{in}}}$\n$z_t = B_r u_t \\in \\mathbb{R}^r$\n(frozen $B_r$)",
         "#F5F7FA", C_GREY, C_DARK)
-    box(3.05, 4.35, 4.35, 1.75, "Trace $\\Xi_t \\in \\mathbb{R}^{r \\times k}$",
-        "$\\Xi_t = \\lambda_t \\Xi_{t-1} A_t + z_t b_t^\\top$\n$O(Mrk)$ RAM ($P\\times$ smaller than\nrow-RTRL); matrix-free $O(rk)$",
-        "#EAF3FA", C_BLUE, "#004C77", lw=1.65, bfs=6.8)
-    box(7.85, 4.35, 3.05, 1.75, "Exact Online Grad.",
-        "$\\phi_t = \\Xi_t q_t \\in \\mathbb{R}^r$\n$\\nabla_{A_r} \\ell_t = g_t \\phi_t^\\top$\n$= \\nabla_{A_r}^{\\mathrm{BPTT}} \\ell_t$",
-        "#E9F7F2", C_TEAL, "#005E44", lw=1.45, tfs=7.5)
+    box(3.24, 4.46, 4.84, 1.96, "Trace $\\Xi_{m,t} \\in \\mathbb{R}^{r \\times k}$",
+        "$\\Xi_t = \\lambda_t \\Xi_{t-1} A_t + z_t b_t^\\top$\n$O(Mrk)$ RAM/layer ($P\\times$ vs.\nrow-RTRL); $O(rk)$ ops/head",
+        "#EAF3FA", C_BLUE, "#004C77", lw=1.65, bfs=7.5)
+    box(8.60, 4.46, 4.12, 1.96, "Exact Online Grad.",
+        "$\\phi_t = \\Xi_t q_t \\in \\mathbb{R}^r$\n$\\nabla_{A_{r,m}} \\ell_t = g_t \\phi_t^\\top = \\nabla^{\\mathrm{BPTT}}$\n(1-layer / top, fixed wts)",
+        "#E9F7F2", C_TEAL, "#005E44", lw=1.45, tfs=8.0, bfs=7.4)
 
     # Middle row: 2 generously padded boxes
-    box(0.10, 2.05, 7.30, 1.70, "Left-Factor Commutation (Theorem 1)",
-        "$H_t = \\lambda_t H_{t-1} A_t + (v_t^{(0)} + A_r z_t) b_t^\\top = H_t^{(0)} + A_r \\Xi_t$\n"
-        "Left $A_r \\in \\mathbb{R}^{P \\times r}$ commutes with right key ops $(\\lambda_t, A_t)$",
-        "#FFF8ED", C_AMBER, "#8A5300", lw=1.35)
-    box(7.85, 2.05, 3.05, 1.70, "Spatial Adjoint $g_t$",
+    box(0.08, 2.04, 8.00, 1.84, "Left-Factor Commutation (Theorem 1)",
+        "$H_{m,t} = \\lambda_t H_{m,t-1} A_t + (v_t^{(0)} + A_{r,m} z_t) b_t^\\top$\n"
+        "$= H_{m,t}^{(0)} + A_{r,m} \\Xi_{m,t}$\n"
+        "Left $A_{r,m} \\in \\mathbb{R}^{P \\times r}$ commutes with right $(\\lambda_t, A_t)$",
+        "#FFF8ED", C_AMBER, "#8A5300", lw=1.35, bfs=7.3)
+    box(8.60, 2.04, 4.12, 1.84, "Spatial Adjoint $g_t$",
         "1-step backward\n$g_t = \\partial \\ell_t / \\partial y_t$\nZero BPTT tape",
-        "#FDEFE8", C_ORANGE, "#8F3800", lw=1.25, tfs=7.5)
+        "#FDEFE8", C_ORANGE, "#8F3800", lw=1.25, tfs=8.0, bfs=7.6)
 
     # Footer strip: 5 right-action families
     p_foot = FancyBboxPatch(
-        (0.10, 0.15), 10.80, 1.40,
+        (0.08, 0.12), 12.64, 1.46,
         boxstyle="round,pad=0.06,rounding_size=0.14",
         facecolor="#F8F9FB", edgecolor="#B5C0CE", linewidth=1.0,
     )
     ax.add_patch(p_foot)
-    ax.text(5.50, 1.28, "Right-Action Matrix-State Families (Exact $O(Mrk)$ Trace):",
-            ha="center", va="center", fontsize=7.9, fontweight="bold", color=C_DARK)
-    ax.text(5.50, 0.62,
+    ax.text(6.40, 1.32, "Right-Action Matrix-State Families (Exact $O(Mrk)$ Trace / Layer):",
+            ha="center", va="center", fontsize=8.0, fontweight="bold", color=C_DARK)
+    ax.text(6.40, 0.62,
             "Mamba-2 ($I_k$)  |  GLA ($\\mathrm{diag}(\\gamma_t)$)  |  Gated DeltaNet ($I_k - \\beta_t \\hat{k}_t \\hat{k}_t^\\top$)\n"
             "RWKV-7 ($\\mathrm{diag}(\\mathbf{w}_t) - \\hat{\\kappa}_t(a_t \\odot \\hat{\\kappa}_t)^\\top$)  |  mLSTM (log-stabilized $I_k$)",
-            ha="center", va="center", fontsize=7.2, color="#333333", linespacing=1.38)
+            ha="center", va="center", fontsize=7.6, color="#333333", linespacing=1.35)
 
-    arr(2.66, 5.22, 2.99, 5.22, C_BLUE, lw=1.45)
-    arr(7.46, 5.22, 7.79, 5.22, C_TEAL, lw=1.45)
-    arr(9.38, 3.81, 9.38, 4.29, C_ORANGE, lw=1.45)
-    arr(5.22, 4.29, 5.22, 3.81, C_AMBER, lw=1.3)
+    # Causal arrows: Input -> Trace -> Exact Grad; Trace -> Thm 1 -> Exact Grad; Adjoint -> Exact Grad
+    arr(2.87, 5.44, 3.17, 5.44, C_BLUE, lw=1.5)
+    arr(8.15, 5.44, 8.53, 5.44, C_TEAL, lw=1.5)
+    arr(10.66, 3.95, 10.66, 4.39, C_ORANGE, lw=1.5)
+    arr(5.66, 4.39, 5.66, 3.95, C_AMBER, lw=1.35)
+    arr(8.12, 3.78, 8.58, 4.42, "#8A5300", lw=1.45)
 
-    # --- Panel B: Real Measured Autograd RAM + Extrapolated Horizon Scaling ---
+    # Panel B: Real Measured Autograd RAM + Extrapolated Horizon Scaling
     ax2 = fig.add_subplot(gs[0, 1])
     ram_rw = s3["test3a_measured_ram_and_cpu_speed"]["rwkv7_0.1b"]
     ram_m2 = s3["test3a_measured_ram_and_cpu_speed"]["mamba2_130m"]
@@ -266,44 +275,58 @@ def make_fig1(s1: Dict[str, Any], s3: Dict[str, Any]) -> None:
         ram_m2["ram_extrapolated"]["bptt_T4096_est_gib_fp32"] * 1024.0,
     ]
 
-    ax2.plot(ws, m2_bptt, "o-", color=C_ORANGE, lw=1.8, ms=4.8, label="Mamba-2 (M2) TBPTT")
-    ax2.plot(ws_ext, m2_ext, "--", color=C_ORANGE, lw=1.25, alpha=0.75)
-    ax2.plot(ws, rw_bptt, "s-", color=C_PURPLE, lw=1.8, ms=4.6, label="RWKV-7 (R7) TBPTT")
-    ax2.plot(ws_ext, rw_ext, "--", color=C_PURPLE, lw=1.25, alpha=0.75)
+    ax2.axvspan(128, 5600, color="#F3F4F6", alpha=0.75, zorder=0)
+    ax2.axvline(128, color="#999999", linestyle=":", lw=1.0, zorder=1)
+    ax2.text(980, 14.5, "Extrap. $T>128$", ha="center", va="center",
+             fontsize=7.9, color="#555555", fontstyle="italic")
 
-    ax2.hlines(m2_tot, 4, 4096, colors=C_TEAL, linestyles="-", lw=1.8, label=f"M2 RightLoRA ({fmt_num(m2_tot,1)} MiB)")
-    ax2.hlines(rw_tot, 4, 4096, colors=C_BLUE, linestyles="-", lw=1.8, label=f"R7 RightLoRA ({fmt_num(rw_tot,1)} MiB)")
+    ax2.plot(ws, m2_bptt, "o-", color=C_ORANGE, lw=1.9, ms=4.8,
+             label="M2 naive per-tok TBPTT")
+    ax2.plot(ws_ext, m2_ext, "--", color=C_ORANGE, lw=1.35, alpha=0.82)
+    ax2.plot(ws, rw_bptt, "s-", color=C_PURPLE, lw=1.9, ms=4.6,
+             label="R7 naive per-tok TBPTT")
+    ax2.plot(ws_ext, rw_ext, "--", color=C_PURPLE, lw=1.35, alpha=0.82)
+
+    ws_flat = [4, 16, 64, 128, 1024, 4096]
+    ax2.plot(ws_flat, [m2_tot] * len(ws_flat), "D-", color=C_TEAL, lw=1.8, ms=4.0,
+             label=f"M2 RightLoRA ({fmt_num(m2_tot,2)} MiB)")
+    ax2.plot(ws_flat, [rw_tot] * len(ws_flat), "^-", color=C_BLUE, lw=1.8, ms=4.2,
+             label=f"R7 RightLoRA ({fmt_num(rw_tot,2)} MiB)")
+    ax2.plot([], [], "--", color="#444444", lw=1.3, label="Extrap. Full BPTT ($T>128$)")
     ax2.hlines(m2_tr, 4, 4096, colors=C_TEAL, linestyles=":", lw=1.4)
     ax2.hlines(rw_tr, 4, 4096, colors=C_BLUE, linestyles=":", lw=1.4)
 
-    ax2.text(4.8, m2_tr * 1.25, f"M2 $\\Xi_t$ trace: {fmt_num(m2_tr, 2)} MiB", fontsize=7.6, color=C_TEAL, fontweight="bold")
-    ax2.text(4.8, rw_tr * 1.28, f"R7 $\\Xi_t$ trace: {fmt_num(rw_tr, 2)} MiB", fontsize=7.6, color=C_BLUE, fontweight="bold")
+    ax2.text(4.6, m2_tr * 1.24, f"M2 $\\Xi_t$: {fmt_num(m2_tr, 2)} MiB",
+             fontsize=8.0, color=C_TEAL, fontweight="bold")
+    ax2.text(4.6, rw_tr * 1.26, f"R7 $\\Xi_t$: {fmt_num(rw_tr, 2)} MiB",
+             fontsize=8.0, color=C_BLUE, fontweight="bold")
 
-    # Place 2.34 GiB callout cleanly in empty white space ABOVE orange line (left of 128)
+    m2_w128_gib = m2_bptt[-1] / 1024.0
     ax2.annotate(
-        f"2.34 GiB ({fmt_num(ram_m2['ram_extrapolated']['ratio_w128_over_xi_total'], 0)}$\\times$)",
-        xy=(128, m2_bptt[-1]), xytext=(5.0, 2200),
-        fontsize=7.6, color=C_ORANGE, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.0),
+        f"{fmt_num(m2_w128_gib, 2)} GiB ({fmt_num(ram_m2['ram_extrapolated']['ratio_w128_over_xi_total'], 0)}$\\times$)",
+        xy=(128, m2_bptt[-1]), xytext=(4.6, 2100),
+        fontsize=8.0, color=C_ORANGE, fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.05),
     )
-    # Place 408 MiB callout cleanly below pink dashed line, above green solid line
     ax2.annotate(
         f"{fmt_num(rw_bptt[-1], 0)} MiB ({fmt_num(ram_rw['ram_extrapolated']['ratio_w128_over_xi_total'], 0)}$\\times$)",
-        xy=(128, rw_bptt[-1]), xytext=(260, 125),
-        fontsize=7.6, color=C_PURPLE, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_PURPLE, lw=1.0),
+        xy=(128, rw_bptt[-1]), xytext=(240, 118),
+        fontsize=8.0, color=C_PURPLE, fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_PURPLE, lw=1.05),
     )
 
     ax2.set_xscale("log", base=2)
     ax2.set_yscale("log")
+    ax2.set_xlim(3.2, 5600)
     ax2.set_xticks([4, 16, 64, 128, 1024, 4096])
-    ax2.set_xticklabels(["4", "16", "64", "128", "1k", "4k"])
-    ax2.set_ylim(0.16, 4.5e5)
-    ax2.set_xlabel("TBPTT Window $w$ (solid) / Horizon $T$ (dashed)")
-    ax2.set_ylabel("Measured FP32 Adapt RAM (MiB)")
-    ax2.set_title("B. Constant $O(1)$ in $T$ vs. Linear $O(w)$ RAM", loc="left", pad=5)
+    ax2.set_xticklabels(["4", "16", "64", "128", "1k", "4k"], fontsize=8.4)
+    ax2.set_ylim(0.16, 1.4e6)
+    ax2.set_xlabel("TBPTT Window $w$ (solid) / Horizon $T$ (dashed)", fontsize=8.6)
+    ax2.set_ylabel("FP32 Adapt RAM (MiB;\nmeasured $\\leq$128, extrap. $>$128)", fontsize=8.6)
+    ax2.set_title("B. Constant $O(1)$ vs. Naive Per-Token TBPTT", loc="left", fontsize=9.8, pad=6)
     ax2.grid(True, which="major", linestyle="--", alpha=0.25)
-    ax2.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=7.5, handlelength=1.4, borderpad=0.28)
+    ax2.legend(loc="upper left", frameon=True, framealpha=0.95, fontsize=7.9,
+               handlelength=1.45, borderpad=0.26, labelspacing=0.25)
 
     save_fig(fig, "fig1_right_action_diagram")
 
@@ -312,10 +335,10 @@ def make_fig1(s1: Dict[str, Any], s3: Dict[str, Any]) -> None:
 # FIGURE 2: Multi-Arch MQAR-Shift + CodeLM-Shift + Real Repository Files
 # ==============================================================================
 def make_fig2(s2: Dict[str, Any]) -> None:
-    fig = plt.figure(figsize=(8.0, 5.25))
-    outer = GridSpec(2, 1, height_ratios=[1.05, 1.05], hspace=0.72)
+    fig = plt.figure(figsize=(8.0, 5.65))
+    outer = GridSpec(2, 1, height_ratios=[1.02, 1.08], hspace=0.72)
 
-    # --- Top row: 4 architecture subpanels for MQAR-Shift across lags Delta=32, 128, 256 ---
+    # Top row: 4 architecture subpanels for MQAR-Shift across lags Delta=32, 128, 256
     top_gs = GridSpecFromSubplotSpec(1, 4, subplot_spec=outer[0], wspace=0.14)
     archs = [
         ("gated_deltanet", "Gated DeltaNet"),
@@ -324,116 +347,134 @@ def make_fig2(s2: Dict[str, Any]) -> None:
         ("rwkv7_goose", "RWKV-7"),
     ]
     lags = ["k32", "k128", "k256"]
-    x_pos = np.arange(len(lags))
+    x_pos = np.arange(len(lags), dtype=float)
     arms_spec = [
-        ("d0_online", "$d=0$", C_ORANGE, "o", "--"),
-        ("tbptt_w4_ra", "TBPTT-$w4$", C_AMBER, "s", ":"),
-        ("tbptt_w16_ra", "TBPTT-$w16$", C_PURPLE, "^", "-."),
-        ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", "-"),
-        ("full_bptt_lora", "Full BPTT (ceil.)", C_TEAL, "*", "-"),
+        ("d0_online", "$d=0$", C_ORANGE, "o", "--", -0.06),
+        ("tbptt_w4_ra", "TBPTT-$w4$", C_AMBER, "s", ":", 0.00),
+        ("tbptt_w16_ra", "TBPTT-$w16$", C_PURPLE, "^", "-.", 0.06),
+        ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", "-", -0.07),
+        ("full_bptt_lora", "Full BPTT (ceil.)", C_TEAL, "*", "-", 0.07),
     ]
     partA = s2["partA_mqar_shift"]["summary"]
     handles_top, labels_top = None, None
     for idx, (ak, title) in enumerate(archs):
         ax = fig.add_subplot(top_gs[0, idx])
-        for arm_k, lbl, col, mk, ls in arms_spec:
+        for arm_k, lbl, col, mk, ls, dx in arms_spec:
             ys = [partA[ak][lg]["arms"][arm_k]["heldout_acc"]["mean"] for lg in lags]
             errs = np.array([ci_half_from_stat(partA[ak][lg]["arms"][arm_k]["heldout_acc"], (0.0, 100.0)) for lg in lags]).T
             lw = 2.0 if arm_k == "ra_lora_0hop" else 1.35
-            ms = 5.2 if arm_k in ("ra_lora_0hop", "full_bptt_lora") else 4.2
+            ms = 5.4 if arm_k in ("ra_lora_0hop", "full_bptt_lora") else 4.3
             ax.errorbar(
-                x_pos, ys, yerr=errs, label=lbl, color=col, marker=mk,
+                x_pos + dx, ys, yerr=errs, label=lbl, color=col, marker=mk,
                 linestyle=ls, linewidth=lw, markersize=ms, capsize=2.2, elinewidth=0.95,
             )
-        ax.set_title(title, fontsize=9.6, pad=4)
+        ax.set_title(title, fontsize=9.8, pad=4)
         ax.set_xticks(x_pos)
-        ax.set_xticklabels(["32", "128", "256"])
+        ax.set_xticklabels(["32", "128", "256"], fontsize=8.8)
+        ax.set_xlim(-0.38, 2.38)
         ax.set_xlabel("Lag $\\Delta_{\\mathrm{lag}}$", fontsize=9.0)
-        ax.set_ylim(-3, 105)
+        ax.set_ylim(-3, 106)
         ax.grid(True, axis="y", linestyle="--", alpha=0.28)
         if idx == 0:
-            ax.set_ylabel("MQAR-Shift Acc (%)")
+            ax.set_ylabel("MQAR-Shift Acc (%)", fontsize=9.2)
             handles_top, labels_top = ax.get_legend_handles_labels()
         else:
             ax.set_yticklabels([])
 
-    fig.text(0.012, 0.975, "A. Multi-Architecture MQAR-Shift ($n=10$, 95% Student-$t$ CIs)",
-             fontsize=10.2, fontweight="bold", color=C_DARK)
+    fig.text(0.012, 0.975, "A. Multi-Architecture MQAR-Shift ($n=10$, 95% Student-$t$ CIs; $w8$ in App. Table)",
+             fontsize=10.0, fontweight="bold", color=C_DARK)
     fig.legend(handles_top, labels_top, loc="upper center", bbox_to_anchor=(0.51, 0.942),
-               ncol=5, frameon=False, fontsize=8.3, columnspacing=1.0, handletextpad=0.4)
+               ncol=5, frameon=False, fontsize=8.4, columnspacing=1.0, handletextpad=0.4)
 
-    # --- Bottom row: Panel B (CodeLM-Shift tail100 BPT) & Panel C (Real Text Py->MD, Py->LaTeX) ---
-    bot_gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], wspace=0.26, width_ratios=[1.0, 1.18])
+    # Bottom row: Panel B (CodeLM-Shift) & Panel C (Real Repository Files, grouped dot+CI)
+    bot_gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], wspace=0.25, width_ratios=[0.94, 1.34])
 
-    # Panel B: CodeLM-Shift
+    bot_arms = [
+        ("frozen", "Frozen", C_GREY, "x", "..."),
+        ("d0_online", "$d=0$", C_ORANGE, "o", "///"),
+        ("tbptt_w4", "TBPTT-$w4$", C_AMBER, "s", "\\\\\\"),
+        ("tbptt_w16", "TBPTT-$w16$", C_PURPLE, "^", "xxx"),
+        ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", ""),
+        ("full_bptt_lora", "Block-BPTT", C_TEAL, "*", "--"),
+    ]
+
+    # Panel B: CodeLM-Shift with distinct grayscale-safe hatches
     ax_b = fig.add_subplot(bot_gs[0, 0])
     bc_archs = [("gated_deltanet", "GDN"), ("mamba2_ssd", "Mamba-2"), ("rwkv7_goose", "RWKV-7")]
-    bar_arms = [
-        ("frozen", "Frozen", C_GREY),
-        ("d0_online", "$d=0$", C_ORANGE),
-        ("tbptt_w4", "TBPTT-$w4$", C_AMBER),
-        ("tbptt_w16", "TBPTT-$w16$", C_PURPLE),
-        ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE),
-        ("full_bptt_lora", "Block-BPTT", C_TEAL),
-    ]
-    n_arm = len(bar_arms)
-    w_bar = 0.125
+    n_arm = len(bot_arms)
+    w_bar = 0.128
     xg = np.arange(len(bc_archs))
     partB = s2["partB_codelm_shift"]
-    for i, (arm_k, lbl, col) in enumerate(bar_arms):
+    for i, (arm_k, lbl, col, _mk, ht) in enumerate(bot_arms):
         offs = (i - (n_arm - 1) / 2.0) * w_bar
         vals = [partB[ak]["arms"][arm_k]["tail100_bpt"]["mean"] for ak, _ in bc_archs]
         errs = np.array([ci_half_from_stat(partB[ak]["arms"][arm_k]["tail100_bpt"]) for ak, _ in bc_archs]).T
-        ax_b.bar(xg + offs, vals, width=w_bar * 0.92, yerr=errs, color=col,
-                 capsize=1.8, error_kw=dict(lw=0.8), label=lbl, edgecolor="white", linewidth=0.4)
+        ax_b.bar(xg + offs, vals, width=w_bar * 0.92, yerr=errs, color=col, hatch=ht,
+                 capsize=1.8, error_kw=dict(lw=0.85), label=lbl, edgecolor="#222222", linewidth=0.45)
     ax_b.set_xticks(xg)
-    ax_b.set_xticklabels([n for _, n in bc_archs])
-    ax_b.set_ylabel("Tail-100 BPT ($\\downarrow$ better)")
-    ax_b.set_ylim(0, 7.6)
+    ax_b.set_xticklabels([n for _, n in bc_archs], fontsize=8.8)
+    ax_b.set_ylabel("Tail-100 BPT ($\\downarrow$ better)", fontsize=9.2)
+    ax_b.set_ylim(0, 7.7)
     ax_b.set_title("B. CodeLM-Shift ($\\Xi_t$ vs. Block-BPTT)", loc="left", fontsize=9.8, pad=6)
     ax_b.grid(True, axis="y", linestyle="--", alpha=0.28)
 
-    # Panel C: Real Unmodified Text (Py->MD & Py->LaTeX half2 BPB)
+    # Panel C: Real Unmodified Text (Py->MD & Py->LaTeX half2 BPB): grouped/dodged dot+CI (ZERO polylines!)
     ax_c = fig.add_subplot(bot_gs[0, 1])
     partC = s2["partC_real_text_streaming"]["domains"]
     dom_specs = [
-        ("py_to_md", "gated_deltanet", "GDN\nPy$\\to$MD"),
-        ("py_to_md", "mamba2_ssd", "M2\nPy$\\to$MD"),
-        ("py_to_md", "rwkv7_goose", "R7\nPy$\\to$MD"),
-        ("py_to_latex", "gated_deltanet", "GDN\nPy$\\to$TeX"),
-        ("py_to_latex", "mamba2_ssd", "M2\nPy$\\to$TeX"),
-        ("py_to_latex", "rwkv7_goose", "R7\nPy$\\to$TeX"),
+        ("py_to_md", "gated_deltanet", "GDN"),
+        ("py_to_md", "mamba2_ssd", "Mamba-2"),
+        ("py_to_md", "rwkv7_goose", "RWKV-7"),
+        ("py_to_latex", "gated_deltanet", "GDN"),
+        ("py_to_latex", "mamba2_ssd", "Mamba-2"),
+        ("py_to_latex", "rwkv7_goose", "RWKV-7"),
     ]
-    xc = np.arange(len(dom_specs))
-    c_arms = [
-        ("frozen", "Frozen", C_GREY, "x", ":"),
-        ("d0_online", "$d=0$", C_ORANGE, "o", "--"),
-        ("tbptt_w4", "TBPTT-$w4$", C_AMBER, "s", ":"),
-        ("tbptt_w16", "TBPTT-$w16$", C_PURPLE, "^", "-."),
-        ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", "-"),
-        ("full_bptt_lora", "Block-BPTT", C_TEAL, "*", "-"),
-    ]
-    for arm_k, lbl, col, mk, ls in c_arms:
+    xc = np.arange(len(dom_specs), dtype=float)
+    for k_idx in range(len(dom_specs)):
+        if k_idx % 2 == 1:
+            ax_c.axvspan(k_idx - 0.45, k_idx + 0.45, color="#F3F5F8", alpha=0.75, zorder=0)
+    dodges = np.linspace(-0.30, 0.30, len(bot_arms))
+    for i, (arm_k, lbl, col, mk, _ht) in enumerate(bot_arms):
         ys = [partC[dom][ak]["arms"][arm_k]["half2_bpb"]["mean"] for dom, ak, _ in dom_specs]
         errs = np.array([ci_half_from_stat(partC[dom][ak]["arms"][arm_k]["half2_bpb"]) for dom, ak, _ in dom_specs]).T
-        lw = 1.9 if arm_k == "ra_lora_0hop" else 1.2
-        ax_c.errorbar(xc, ys, yerr=errs, label=lbl, color=col, marker=mk, linestyle=ls,
-                      linewidth=lw, markersize=4.5, capsize=2.0, elinewidth=0.8)
-    ax_c.axvline(2.5, color="#888888", linestyle="--", linewidth=0.8, alpha=0.6)
+        ms = 5.4 if arm_k in ("ra_lora_0hop", "full_bptt_lora") else 4.6
+        elw = 1.25 if arm_k == "ra_lora_0hop" else 0.95
+        ax_c.errorbar(
+            xc + dodges[i], ys, yerr=errs, label=lbl, color=col, marker=mk,
+            linestyle="none", markersize=ms, capsize=2.0, elinewidth=elw,
+            markeredgecolor="white" if mk != "x" else col, markeredgewidth=0.5 if mk != "x" else 1.2,
+            zorder=4 if arm_k == "ra_lora_0hop" else 3,
+        )
+    ax_c.axvline(2.5, color="#666666", linestyle="--", linewidth=1.0, alpha=0.75, zorder=2)
+    ax_c.text(1.0, 6.20, "Py $\\to$ MD", ha="center", va="top", fontsize=8.8, fontweight="bold", color="#333333")
+    ax_c.text(4.0, 6.20, "Py $\\to$ LaTeX", ha="center", va="top", fontsize=8.8, fontweight="bold", color="#333333")
     ax_c.set_xticks(xc)
-    ax_c.set_xticklabels([lbl for _, _, lbl in dom_specs], fontsize=8.0)
-    ax_c.set_ylabel("Half-2 BPB ($\\downarrow$ better)")
-    ax_c.set_ylim(4.65, 6.18)
-    ax_c.set_title("C. Real Repository Files (Py$\\to$MD / Py$\\to$LaTeX)", loc="left", fontsize=9.8, pad=6)
+    ax_c.set_xticklabels([lbl for _, _, lbl in dom_specs], fontsize=8.3)
+    ax_c.set_xlim(-0.55, 5.55)
+    ax_c.set_ylabel("Half-2 BPB ($\\downarrow$ better)", fontsize=9.2)
+    ax_c.set_ylim(4.65, 6.32)
+    ax_c.set_title("C. Real Repository Files (Grouped Dot + 95% CI)", loc="left", fontsize=9.8, pad=6)
     ax_c.grid(True, axis="y", linestyle="--", alpha=0.28)
 
-    # Shared 6-arm legend cleanly centered in the white corridor between row 1 and row 2 titles
-    handles_bot, labels_bot = ax_c.get_legend_handles_labels()
-    fig.legend(handles_bot, labels_bot, loc="center", bbox_to_anchor=(0.51, 0.470),
-               ncol=6, frameon=True, framealpha=0.96, facecolor="white", edgecolor="#CCCCCC",
-               fontsize=7.9, columnspacing=0.80, handletextpad=0.35, borderpad=0.28)
+    # Shared 6-arm legend showing BOTH Panel B hatched bar swatch and Panel C marker side-by-side
+    leg_handles = [
+        (
+            Patch(facecolor=col, edgecolor="#222222", linewidth=0.5, hatch=ht),
+            Line2D([], [], color=col, marker=mk, linestyle="none", markersize=5.2,
+                   markeredgecolor="white" if mk != "x" else col, markeredgewidth=0.4 if mk != "x" else 1.2),
+        )
+        for _, _, col, mk, ht in bot_arms
+    ]
+    leg_labels = [lbl for _, lbl, _, _, _ in bot_arms]
+    fig.legend(
+        leg_handles, leg_labels,
+        handler_map={tuple: HandlerTuple(ndivide=None, pad=0.30)},
+        loc="center", bbox_to_anchor=(0.51, 0.478),
+        ncol=6, frameon=True, framealpha=0.97, facecolor="white", edgecolor="#CCCCCC",
+        fontsize=8.2, columnspacing=0.75, handletextpad=0.35, borderpad=0.30,
+    )
 
-    fig.subplots_adjust(top=0.85)
+    fig.subplots_adjust(top=0.855)
     save_fig(fig, "fig2_mqar_and_codelm")
 
 
@@ -442,16 +483,16 @@ def make_fig2(s2: Dict[str, Any]) -> None:
 # ==============================================================================
 def make_fig3(s2: Dict[str, Any]) -> None:
     pD = s2["partD_ablations"]
-    fig = plt.figure(figsize=(8.5, 5.25))
-    outer = GridSpec(2, 2, hspace=0.45, wspace=0.28)
+    fig = plt.figure(figsize=(8.2, 6.05))
+    outer = GridSpec(2, 2, hspace=0.62, wspace=0.27)
 
-    # --- Panel A: D1 Rank Pareto (r = 2, 4, 8, 16) ---
+    # Panel A: D1 Rank Pareto (r = 2, 4, 8, 16)
     ax_a = fig.add_subplot(outer[0, 0])
     ranks = ["2", "4", "8", "16"]
     d1 = pD["D1_rank_sweep"]["ranks"]
     trace_kb = [d1[r]["ram"]["arm_ram_bytes"]["ra_lora_0hop_trace_only"] / 1024.0 for r in ranks]
     for arm_k, lbl, col, mk, ls in [
-        ("full_bptt_lora", "Full BPTT (ceil.)", C_TEAL, "*", "-"),
+        ("full_bptt_lora", "Full BPTT", C_TEAL, "*", "-"),
         ("ra_lora_0hop", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", "-"),
         ("tbptt_w4_ra", "TBPTT-$w4$", C_AMBER, "s", ":"),
         ("d0_online", "$d=0$", C_ORANGE, "o", "--"),
@@ -459,94 +500,122 @@ def make_fig3(s2: Dict[str, Any]) -> None:
         ys = [d1[r]["mqar_k128_heldout_acc"][arm_k]["mean"] for r in ranks]
         errs = np.array([ci_half_from_stat(d1[r]["mqar_k128_heldout_acc"][arm_k], (0.0, 100.0)) for r in ranks]).T
         ax_a.errorbar(trace_kb, ys, yerr=errs, label=lbl, color=col, marker=mk,
-                      linestyle=ls, lw=1.9 if arm_k == "ra_lora_0hop" else 1.3,
-                      ms=5.0, capsize=2.3, elinewidth=0.9)
-    ann_pos = {
-        "2":  (1.20, 24.5),
-        "4":  (1.74, 34.5),
-        "8":  (4.00, 59.5),
-        "16": (7.35, 62.5),
+                      linestyle=ls, lw=1.9 if arm_k == "ra_lora_0hop" else 1.35,
+                      ms=5.2, capsize=2.3, elinewidth=0.95)
+    # Place r=2,4,8,16 RightLoRA BPB annotations in wide-open whitespace with crisp leader arrows
+    ann_specs = {
+        "2":  ((1.03, 36.2), (1.46, 25.5)),
+        "4":  ((2.05, 57.2), (2.92, 34.0)),
+        "8":  ((4.08, 79.8), (5.05, 54.0)),
+        "16": ((7.86, 84.5), (7.10, 32.0)),
     }
     for r, xk in zip(ranks, trace_kb):
         bpb = d1[r]["real_text_py_to_md_half2_bpb"]["ra_lora_0hop"]["mean"]
-        tx, ty = ann_pos[r]
-        ax_a.text(tx, ty, f"$r={r}$\n({fmt_num(bpb,2)} BPB)", ha="center", va="center",
-                  fontsize=7.3, color=C_BLUE, fontweight="bold")
+        xy_pt, xy_txt = ann_specs[r]
+        ax_a.annotate(
+            f"$r={r}$\n({fmt_num(bpb,2)} BPB)",
+            xy=xy_pt, xytext=xy_txt, ha="center", va="center",
+            fontsize=8.0, color=C_BLUE, fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#BDD7EE", lw=0.6, alpha=0.94),
+            arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.85, shrinkA=2, shrinkB=3),
+        )
     ax_a.set_xscale("log", base=2)
-    ax_a.set_xlim(0.85, 9.8)
+    ax_a.set_xlim(0.84, 9.8)
     ax_a.set_xticks(trace_kb)
-    ax_a.set_xticklabels([f"{int(x)} KiB" for x in trace_kb])
-    ax_a.set_xlabel("$\\Xi_t$ Trace RAM (GDN $L=2$, $r\\in\\{2,4,8,16\\}$)")
-    ax_a.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)")
+    ax_a.set_xticklabels([f"{int(x)} KiB" for x in trace_kb], fontsize=8.4)
+    ax_a.set_xlabel("$\\Xi_t$ Trace RAM (GDN $L=2$, $r\\in\\{2,4,8,16\\}$)", fontsize=8.6)
+    ax_a.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)", fontsize=8.8)
     ax_a.set_ylim(0, 108)
-    ax_a.set_title("A. D1: Rank Pareto (Acc & Py$\\to$MD BPB)", loc="left", fontsize=9.8, pad=4)
+    ax_a.set_yticks([0, 25, 50, 75, 100])
+    ax_a.set_title("A. D1: Rank Pareto (blue: $\\Xi_t$ Py$\\to$MD BPB)", loc="left", fontsize=9.6, pad=24)
     ax_a.grid(True, linestyle="--", alpha=0.28)
-    ax_a.legend(loc="lower right", bbox_to_anchor=(0.99, 0.255), ncol=2, fontsize=6.8,
-                frameon=True, framealpha=0.95, borderpad=0.22, columnspacing=0.45,
-                handlelength=1.20, handletextpad=0.30)
+    ax_a.legend(loc="lower center", bbox_to_anchor=(0.50, 1.01), ncol=4, fontsize=7.9,
+                frameon=False, columnspacing=0.60, handlelength=1.25, handletextpad=0.28)
 
-    # --- Panel B: D2 Depth Sweep (Split into B1: L=6 Cosines, B2: L=2,4,6 Online MQAR) ---
-    b_sub = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[0, 1], wspace=0.44, width_ratios=[1.02, 1.0])
+    # Panel B: D2 Depth Sweep (B1: L=6 Cosines with 95% CIs, B2: L=2,4,6 Online MQAR with M2 baselines & BPTT band)
+    b_sub = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[0, 1], wspace=0.48, width_ratios=[1.0, 1.06])
     ax_b1 = fig.add_subplot(b_sub[0, 0])
     d2_cos = pD["D2_depth_sweep"]["layerwise_gradient_cosines"]
-    layers_6 = np.arange(1, 7)
-    for ak, lbl, col, ls in [("gated_deltanet", "GDN", C_BLUE, "-"), ("mamba2_ssd", "M2", C_TEAL, "--")]:
-        xi_c = [x["0hop_cos"]["mean"] for x in d2_cos[ak]["L6"]["per_layer"]]
-        d0_c = [x["d0_cos"]["mean"] for x in d2_cos[ak]["L6"]["per_layer"]]
-        ax_b1.plot(layers_6, xi_c, marker="D", ms=4.0, lw=1.7, color=col, linestyle=ls, label=f"{lbl} $\\Xi_t$")
-        ax_b1.plot(layers_6, d0_c, marker="o", ms=3.5, lw=1.25, color=C_ORANGE if ak == "gated_deltanet" else C_AMBER,
-                   linestyle=":", label=f"{lbl} $d=0$")
+    layers_6 = np.arange(1, 7, dtype=float)
+    for ak, lbl, col, ls, dx in [("gated_deltanet", "GDN", C_BLUE, "-", -0.09), ("mamba2_ssd", "M2", C_TEAL, "--", 0.09)]:
+        xi_m = [x["0hop_cos"]["mean"] for x in d2_cos[ak]["L6"]["per_layer"]]
+        xi_e = np.array([ci_half_from_stat(x["0hop_cos"], (-1.0, 1.0)) for x in d2_cos[ak]["L6"]["per_layer"]]).T
+        d0_m = [x["d0_cos"]["mean"] for x in d2_cos[ak]["L6"]["per_layer"]]
+        d0_e = np.array([ci_half_from_stat(x["d0_cos"], (-1.0, 1.0)) for x in d2_cos[ak]["L6"]["per_layer"]]).T
+        ax_b1.errorbar(layers_6 + dx, xi_m, yerr=xi_e, marker="D", ms=3.8, lw=1.65, color=col, linestyle=ls,
+                       capsize=1.8, elinewidth=0.85, label=f"{lbl} $\\Xi_t$")
+        ax_b1.errorbar(layers_6 + dx, d0_m, yerr=d0_e, marker="o", ms=3.4, lw=1.25,
+                       color=C_ORANGE if ak == "gated_deltanet" else C_AMBER,
+                       linestyle=":", capsize=1.6, elinewidth=0.80, label=f"{lbl} $d=0$")
     ax_b1.set_xticks(layers_6)
-    ax_b1.set_xticklabels([f"L{i}" for i in layers_6], fontsize=8.2)
+    ax_b1.set_xticklabels([f"L{int(i)}" for i in layers_6], fontsize=8.3)
     ax_b1.set_yticks([0.0, 0.25, 0.50, 0.75, 1.0])
-    ax_b1.set_ylim(-0.08, 1.34)
-    ax_b1.set_xlabel("Layer ($L=6$)")
-    ax_b1.set_ylabel("Cos vs. BPTT")
-    ax_b1.set_title("B1. D2: $L=6$ Cos", loc="left", fontsize=9.5, pad=4)
+    ax_b1.set_ylim(-0.04, 1.08)
+    ax_b1.set_xlabel("Layer ($L=6$)", fontsize=8.6)
+    ax_b1.set_ylabel("Cos vs. BPTT", fontsize=8.8)
+    ax_b1.set_title("B1. D2: $L=6$ Cos", loc="left", fontsize=9.5, pad=32)
     ax_b1.grid(True, linestyle="--", alpha=0.28)
-    ax_b1.legend(loc="upper center", ncol=2, fontsize=7.4, frameon=True, framealpha=0.95,
-                 handlelength=1.0, borderpad=0.22, columnspacing=0.40, handletextpad=0.25)
+    ax_b1.legend(loc="lower center", bbox_to_anchor=(0.50, 1.01), ncol=2, fontsize=7.8,
+                 frameon=False, handlelength=1.05, columnspacing=0.45, handletextpad=0.25, labelspacing=0.18)
 
     ax_b2 = fig.add_subplot(b_sub[0, 1])
     d2_mq = pD["D2_depth_sweep"]["mqar_k128_online"]["archs"]
     depths = ["L2", "L4", "L6"]
-    xd = np.arange(len(depths))
-    for ak, lbl, col, ls in [("gated_deltanet", "GDN $\\Xi_t$", C_BLUE, "-"), ("mamba2_ssd", "M2 $\\Xi_t$", C_TEAL, "--")]:
-        ys = [d2_mq[ak][L]["arms"]["ra_lora_0hop"]["heldout_acc"]["mean"] for L in depths]
-        errs = np.array([ci_half_from_stat(d2_mq[ak][L]["arms"]["ra_lora_0hop"]["heldout_acc"], (0.0, 100.0)) for L in depths]).T
-        ax_b2.errorbar(xd, ys, yerr=errs, marker="D", ms=4.3, lw=1.8, color=col, linestyle=ls,
-                       capsize=2.0, elinewidth=0.85, label=lbl)
-    ys_w16_g = [d2_mq["gated_deltanet"][L]["arms"]["tbptt_w16_ra"]["heldout_acc"]["mean"] for L in depths]
-    er_w16_g = np.array([ci_half_from_stat(d2_mq["gated_deltanet"][L]["arms"]["tbptt_w16_ra"]["heldout_acc"], (0.0, 100.0)) for L in depths]).T
-    ys_d0_g = [d2_mq["gated_deltanet"][L]["arms"]["d0_online"]["heldout_acc"]["mean"] for L in depths]
-    er_d0_g = np.array([ci_half_from_stat(d2_mq["gated_deltanet"][L]["arms"]["d0_online"]["heldout_acc"], (0.0, 100.0)) for L in depths]).T
-    ax_b2.errorbar(xd, ys_w16_g, yerr=er_w16_g, marker="^", ms=4.0, lw=1.25, color=C_PURPLE, linestyle="-.",
-                   capsize=2.0, elinewidth=0.8, label="GDN $w16$")
-    ax_b2.errorbar(xd, ys_d0_g, yerr=er_d0_g, marker="o", ms=3.8, lw=1.25, color=C_ORANGE, linestyle=":",
-                   capsize=2.0, elinewidth=0.8, label="GDN $d=0$")
+    xd = np.arange(len(depths), dtype=float)
+    bp_vals = [d2_mq[ak][L]["arms"]["full_bptt_lora"]["heldout_acc"]["mean"]
+               for ak in ("gated_deltanet", "mamba2_ssd") for L in depths]
+    bp_lo, bp_hi = min(bp_vals), max(bp_vals)
+    ax_b2.axhspan(bp_lo, bp_hi, color="#D6EFE7", alpha=0.65, zorder=0)
+    ax_b2.text(1.0, 102.5, f"Full BPTT: {fmt_num(bp_lo,0)}\u2013{fmt_num(bp_hi,0)}%",
+               ha="center", va="bottom", fontsize=7.7, color="#00664B", fontweight="bold")
+    b2_specs = [
+        ("gated_deltanet", "ra_lora_0hop", "GDN $\\Xi_t$", C_BLUE, "D", "-", -0.09, True),
+        ("mamba2_ssd", "ra_lora_0hop", "M2 $\\Xi_t$", C_TEAL, "s", "--", 0.09, True),
+        ("gated_deltanet", "tbptt_w16_ra", "GDN $w16$", C_PURPLE, "^", "-.", -0.09, True),
+        ("mamba2_ssd", "tbptt_w16_ra", "M2 $w16$", C_PURPLE, "v", ":", 0.09, False),
+        ("gated_deltanet", "d0_online", "GDN $d=0$", C_ORANGE, "o", ":", -0.09, True),
+        ("mamba2_ssd", "d0_online", "M2 $d=0$", C_AMBER, "o", ":", 0.09, False),
+    ]
+    for ak, arm_k, lbl, col, mk, ls, dx, filled in b2_specs:
+        ys = [d2_mq[ak][L]["arms"][arm_k]["heldout_acc"]["mean"] for L in depths]
+        errs = np.array([ci_half_from_stat(d2_mq[ak][L]["arms"][arm_k]["heldout_acc"], (0.0, 100.0)) for L in depths]).T
+        ax_b2.errorbar(
+            xd + dx, ys, yerr=errs, marker=mk, ms=4.2, lw=1.75 if arm_k == "ra_lora_0hop" else 1.25,
+            color=col, linestyle=ls, capsize=1.9, elinewidth=0.85,
+            markerfacecolor=col if filled else "white", markeredgewidth=1.0, label=lbl,
+        )
     ax_b2.set_xticks(xd)
-    ax_b2.set_xticklabels(["2", "4", "6"])
+    ax_b2.set_xticklabels(["2", "4", "6"], fontsize=8.5)
+    ax_b2.set_xlim(-0.38, 2.38)
     ax_b2.set_yticks([0, 25, 50, 75, 100])
-    ax_b2.set_xlabel("Depth $L$")
-    ax_b2.set_ylabel("MQAR Acc (%)")
-    ax_b2.set_ylim(0, 138)
-    ax_b2.set_title("B2. D2: Online Acc", loc="left", fontsize=9.5, pad=4)
+    ax_b2.set_xlabel("Depth $L$", fontsize=8.6)
+    ax_b2.set_ylabel("MQAR Acc (%)", fontsize=8.8)
+    ax_b2.set_ylim(0, 114)
+    ax_b2.set_title("B2. D2: Online Acc", loc="left", fontsize=9.5, pad=32)
     ax_b2.grid(True, linestyle="--", alpha=0.28)
-    ax_b2.legend(loc="upper center", ncol=2, fontsize=7.3, frameon=True, framealpha=0.95,
-                 handlelength=0.95, borderpad=0.22, columnspacing=0.35, handletextpad=0.22)
+    ax_b2.legend(loc="lower center", bbox_to_anchor=(0.48, 1.01), ncol=3, fontsize=7.4,
+                 frameon=False, handlelength=0.95, columnspacing=0.35, handletextpad=0.20, labelspacing=0.16)
 
-    # --- Panel C: D3 Frozen-B Requirement & 1-Hop Ablation ---
+    # Panel C: D3 Frozen-B Requirement & 1-Hop Ablation (consistent total-RAM ratios for lag-128 T=136)
     ax_c = fig.add_subplot(outer[1, 0])
     d3 = pD["D3_hop_and_frozen_B"]
+    r8_ratios = d1["8"]["ram"]["ratio_vs_ra_lora_0hop"]
+    r_1hop = r8_ratios["ra_lora_1hop"]
+    r_unfrz_tot = r8_ratios["ra_lora_unfrozen_B_fulltrace"]
+    r_unfrz_tr = r8_ratios["ra_lora_unfrozen_B_fulltrace_only"] / r8_ratios["ra_lora_0hop_trace_only"]
+    r_bptt = r8_ratios["full_bptt_lora"]
     d3_arms = [
         ("ra_lora_0hop", "0-hop $\\Xi_t$\n(1.0$\\times$)", C_BLUE),
-        ("ra_lora_1hop", "1-hop $\\Psi_t$\n(2.1$\\times$)", C_SKY),
-        ("ra_lora_unfrozen_B_d0", "Unfrz $B_r$\n$d=0$", C_ORANGE),
-        ("ra_lora_unfrozen_B_fulltrace", "Unfrz $B_r$\nFull ($d_{\\mathrm{in}}/r\\times$)", C_PURPLE),
-        ("full_bptt_lora", "BPTT\n(114$\\times$)", C_TEAL),
+        ("ra_lora_1hop", f"1-hop $\\Psi_t$\n({fmt_num(r_1hop,1)}$\\times$)", C_SKY),
+        ("ra_lora_unfrozen_B_d0", "Unfrz $B_r$\n$d{=}0$\n(1.0$\\times$)", C_ORANGE),
+        ("ra_lora_unfrozen_B_fulltrace",
+         f"Unfrz $B_r$ Full\n({fmt_num(r_unfrz_tot,1)}$\\times$ RAM /\n{fmt_num(r_unfrz_tr,0)}$\\times$ trace)",
+         C_PURPLE),
+        ("full_bptt_lora", f"BPTT\n({fmt_num(r_bptt,0)}$\\times$)", C_TEAL),
     ]
     xc = np.arange(len(d3_arms))
     wb = 0.36
+    unfrz_max_hi = 0.0
     for j, (ak, lbl, col_edge, hatch) in enumerate([
         ("gated_deltanet", "Gated DeltaNet", C_DARK, ""),
         ("mamba2_ssd", "Mamba-2 SSD", C_DARK, "//"),
@@ -554,25 +623,34 @@ def make_fig3(s2: Dict[str, Any]) -> None:
         offs = (-0.5 + j) * wb
         vals = [d3[ak]["mqar_k128"]["arms"][a]["heldout_acc"]["mean"] for a, _, _ in d3_arms]
         errs = np.array([ci_half_from_stat(d3[ak]["mqar_k128"]["arms"][a]["heldout_acc"], (0.0, 100.0)) for a, _, _ in d3_arms]).T
+        unfrz_max_hi = max(unfrz_max_hi, vals[2] + errs[1, 2])
         cols = [c for _, _, c in d3_arms]
         ax_c.bar(xc + offs, vals, width=wb * 0.9, yerr=errs, color=cols, alpha=0.92 if j == 0 else 0.58,
                  edgecolor=col_edge, linewidth=0.65, hatch=hatch, capsize=2.0, error_kw=dict(lw=0.85))
     ax_c.legend(handles=[
         Patch(facecolor=C_BLUE, edgecolor=C_DARK, alpha=0.92, label="GDN (solid)"),
         Patch(facecolor=C_BLUE, edgecolor=C_DARK, alpha=0.58, hatch="//", label="Mamba-2 (hatch)"),
-    ], loc="upper right", ncol=2, fontsize=7.6, frameon=True, framealpha=0.95, borderpad=0.25, columnspacing=0.65)
-    ax_c.annotate("-54.5 to\n-60.5 pts", xy=(2, 38), xytext=(2, 62),
-                  ha="center", fontsize=7.4, color=C_ORANGE, fontweight="bold",
-                  arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.0))
+    ], loc="lower center", bbox_to_anchor=(0.50, 1.00), ncol=2, fontsize=8.1,
+       frameon=False, columnspacing=1.0)
+    drop_gdn = d3["gated_deltanet"]["mqar_k128"]["arms"]["ra_lora_unfrozen_B_d0"]["heldout_acc"]["mean"] - d3["gated_deltanet"]["mqar_k128"]["arms"]["ra_lora_0hop"]["heldout_acc"]["mean"]
+    drop_m2 = d3["mamba2_ssd"]["mqar_k128"]["arms"]["ra_lora_unfrozen_B_d0"]["heldout_acc"]["mean"] - d3["mamba2_ssd"]["mqar_k128"]["arms"]["ra_lora_0hop"]["heldout_acc"]["mean"]
+    lo_d, hi_d = sorted([abs(drop_gdn), abs(drop_m2)])
+    ax_c.annotate(
+        f"-{fmt_num(lo_d,1)} to\n-{fmt_num(hi_d,1)} pts",
+        xy=(2.0, unfrz_max_hi + 2.5), xytext=(2.0, 74.0),
+        ha="center", va="center", fontsize=8.0, color=C_ORANGE, fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor=C_ORANGE, lw=0.75, alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.05),
+    )
     ax_c.set_xticks(xc)
     ax_c.set_xticklabels([l for _, l, _ in d3_arms], fontsize=7.9)
     ax_c.set_yticks([0, 25, 50, 75, 100])
-    ax_c.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)")
-    ax_c.set_ylim(0, 126)
-    ax_c.set_title("C. D3: Frozen-$B_r$ Requirement & 1-Hop Ablation", loc="left", fontsize=9.8, pad=4)
+    ax_c.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)", fontsize=8.8)
+    ax_c.set_ylim(0, 108)
+    ax_c.set_title("C. D3: Frozen-$B_r$ Requirement & 1-Hop Ablation", loc="left", fontsize=9.6, pad=22)
     ax_c.grid(True, axis="y", linestyle="--", alpha=0.28)
 
-    # --- Panel D: D4 Optimizer Ablation (Adam vs Pure SGD vs SGD+mom) ---
+    # Panel D: D4 Optimizer Ablation (Adam vs. SGD / SGD+m)
     ax_d = fig.add_subplot(outer[1, 1])
     d4 = pD["D4_optimizer_ablation"]
     groups = [
@@ -596,17 +674,17 @@ def make_fig3(s2: Dict[str, Any]) -> None:
         vals = [d4[ak]["mqar_k128"][opt]["arms"][arm_k]["heldout_acc"]["mean"] for ak, opt, _ in groups]
         errs = np.array([ci_half_from_stat(d4[ak]["mqar_k128"][opt]["arms"][arm_k]["heldout_acc"], (0.0, 100.0)) for ak, opt, _ in groups]).T
         ax_d.bar(xd4 + offs, vals, width=w4 * 0.9, yerr=errs, color=col,
-                 capsize=1.6, error_kw=dict(lw=0.8), label=lbl, edgecolor="white", linewidth=0.35)
-    ax_d.axvline(2.5, color="#888888", linestyle="--", linewidth=0.8, alpha=0.6)
+                 capsize=1.7, error_kw=dict(lw=0.85), label=lbl, edgecolor="white", linewidth=0.35)
+    ax_d.axvline(2.5, color="#888888", linestyle="--", linewidth=0.9, alpha=0.65)
     ax_d.set_xticks(xd4)
-    ax_d.set_xticklabels([g[2] for g in groups], fontsize=8.0)
+    ax_d.set_xticklabels([g[2] for g in groups], fontsize=8.3)
     ax_d.set_yticks([0, 25, 50, 75, 100])
-    ax_d.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)")
-    ax_d.set_ylim(0, 134)
-    ax_d.set_title("D. D4: Optimizer Ablation (Adam vs. Pure SGD)", loc="left", fontsize=9.8, pad=4)
+    ax_d.set_ylabel("MQAR $\\Delta_{\\mathrm{lag}}=128$ Acc (%)", fontsize=8.8)
+    ax_d.set_ylim(0, 108)
+    ax_d.set_title("D. D4: Optimizer Ablation (Adam vs. SGD/SGD+m)", loc="left", fontsize=9.6, pad=22)
     ax_d.grid(True, axis="y", linestyle="--", alpha=0.28)
-    ax_d.legend(loc="upper center", ncol=2, fontsize=7.6, frameon=True, framealpha=0.95,
-                borderpad=0.22, columnspacing=0.8, handletextpad=0.35)
+    ax_d.legend(loc="lower center", bbox_to_anchor=(0.50, 1.00), ncol=4, fontsize=7.9,
+                frameon=False, columnspacing=0.55, handlelength=1.15, handletextpad=0.25)
 
     save_fig(fig, "fig3_ablations_depth_rank_frozenB")
 
@@ -615,104 +693,126 @@ def make_fig3(s2: Dict[str, Any]) -> None:
 # FIGURE 4: Pretrained 12L RWKV-7-0.1B & 24L Mamba-2-130M Live CPU Results
 # ==============================================================================
 def make_fig4(s3: Dict[str, Any]) -> None:
-    fig = plt.figure(figsize=(8.1, 5.15))
-    outer = GridSpec(2, 2, hspace=0.44, wspace=0.26, height_ratios=[1.0, 1.08])
+    fig = plt.figure(figsize=(8.0, 5.55))
+    outer = GridSpec(2, 2, hspace=0.52, wspace=0.25, height_ratios=[1.0, 1.12])
 
-    # --- Panel A: RWKV-7-0.1B (12L) Induction All-Layer Cosines ---
+    # Panel A: RWKV-7-0.1B (12L) Induction All-Layer Cosines with +-1 SD bands
     ax_a = fig.add_subplot(outer[0, 0])
     rw_ind = s3["test3a_bptt_exactness_and_alignment"]["rwkv7_0.1b"]["fp32_induction"]["per_layer"]
-    ls_rw = [r["layer"] for r in rw_ind]
-    xi_rw = [r["cos_xi_mean"] for r in rw_ind]
-    d0_rw = [r["cos_d0_mean"] for r in rw_ind]
+    ls_rw = np.array([r["layer"] for r in rw_ind])
+    xi_rw = np.array([r["cos_xi_mean"] for r in rw_ind])
+    xi_rw_sd = np.array([r["cos_xi_std"] for r in rw_ind])
+    d0_rw = np.array([r["cos_d0_mean"] for r in rw_ind])
+    d0_rw_sd = np.array([r["cos_d0_std"] for r in rw_ind])
     ax_a.axhline(0.0, color="#666666", lw=0.8, linestyle="--")
-    ax_a.plot(ls_rw, xi_rw, "D-", color=C_BLUE, lw=1.8, ms=4.4, label="RightLoRA ($\\Xi_t$)")
-    ax_a.plot(ls_rw, d0_rw, "o--", color=C_ORANGE, lw=1.5, ms=4.2, label="Immediate ($d=0$)")
+    ax_a.fill_between(ls_rw, np.clip(xi_rw - xi_rw_sd, -1.0, 1.0), np.clip(xi_rw + xi_rw_sd, -1.0, 1.0),
+                      color=C_BLUE, alpha=0.16, zorder=1)
+    ax_a.fill_between(ls_rw, np.clip(d0_rw - d0_rw_sd, -1.0, 1.0), np.clip(d0_rw + d0_rw_sd, -1.0, 1.0),
+                      color=C_ORANGE, alpha=0.16, zorder=1)
+    ax_a.plot(ls_rw, xi_rw, "D-", color=C_BLUE, lw=1.8, ms=4.5, label="RightLoRA ($\\Xi_t$)")
+    ax_a.plot(ls_rw, d0_rw, "o--", color=C_ORANGE, lw=1.5, ms=4.3, label="Immediate ($d=0$)")
     l9 = rw_ind[9]
     ax_a.annotate(f"L09 induction:\n$d=0$: {fmt_num(l9['cos_d0_mean'],2)}\n$\\Xi_t$: +{fmt_num(l9['cos_xi_mean'],2)}",
-                  xy=(9, l9["cos_d0_mean"]), xytext=(3.6, -0.46),
-                  fontsize=7.7, color=C_ORANGE, fontweight="bold",
+                  xy=(9, l9["cos_d0_mean"]), xytext=(3.1, -0.50),
+                  fontsize=8.1, color=C_ORANGE, fontweight="bold",
                   arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.05))
     ax_a.set_xticks(ls_rw)
-    ax_a.set_xticklabels([f"{i}" for i in ls_rw], fontsize=8.0)
+    ax_a.set_xticklabels([f"{int(i)}" for i in ls_rw], fontsize=8.3)
     ax_a.set_yticks([-0.5, 0.0, 0.5, 1.0])
-    ax_a.set_xlabel("RWKV-7-0.1B Layer Index (0\u201311)")
-    ax_a.set_ylabel("Gradient Cosine vs. BPTT")
-    ax_a.set_ylim(-0.56, 1.25)
-    ax_a.set_title("A. RWKV-7-0.1B (12L) All-Layer Alignment", loc="left", fontsize=9.6, pad=4)
+    ax_a.set_xlabel("RWKV-7-0.1B Layer Index (0\u201311)", fontsize=8.8)
+    ax_a.set_ylabel("Gradient Cos vs. BPTT ($\\pm$1 SD)", fontsize=8.8)
+    ax_a.set_ylim(-0.62, 1.24)
+    ax_a.set_title("A. RWKV-7-0.1B (12L) Alignment ($n=5$)", loc="left", fontsize=9.6, pad=5)
     ax_a.grid(True, linestyle="--", alpha=0.28)
-    ax_a.legend(loc="upper left", ncol=2, fontsize=7.6, frameon=True, framealpha=0.95,
-                borderpad=0.24, columnspacing=0.6, handlelength=1.4)
+    ax_a.legend(loc="upper left", ncol=2, fontsize=8.0, frameon=True, framealpha=0.95,
+                borderpad=0.24, columnspacing=0.6, handlelength=1.35)
 
-    # --- Panel B: Mamba-2-130M (24L) Induction All-Layer Cosines ---
+    # Panel B: Mamba-2-130M (24L) Induction All-Layer Cosines with +-1 SD bands
     ax_b = fig.add_subplot(outer[0, 1])
     m2_ind = s3["test3a_bptt_exactness_and_alignment"]["mamba2_130m"]["fp32_induction"]["per_layer"]
-    ls_m2 = [r["layer"] for r in m2_ind]
-    xi_m2 = [r["cos_xi_mean"] for r in m2_ind]
-    d0_m2 = [r["cos_d0_mean"] for r in m2_ind]
+    ls_m2 = np.array([r["layer"] for r in m2_ind])
+    xi_m2 = np.array([r["cos_xi_mean"] for r in m2_ind])
+    xi_m2_sd = np.array([r["cos_xi_std"] for r in m2_ind])
+    d0_m2 = np.array([r["cos_d0_mean"] for r in m2_ind])
+    d0_m2_sd = np.array([r["cos_d0_std"] for r in m2_ind])
     ax_b.axhline(0.0, color="#666666", lw=0.8, linestyle="--")
-    ax_b.plot(ls_m2, xi_m2, "D-", color=C_BLUE, lw=1.7, ms=3.5, label="RightLoRA ($\\Xi_t$)")
-    ax_b.plot(ls_m2, d0_m2, "o--", color=C_ORANGE, lw=1.4, ms=3.4, label="Immediate ($d=0$)")
+    ax_b.fill_between(ls_m2, np.clip(xi_m2 - xi_m2_sd, -1.0, 1.0), np.clip(xi_m2 + xi_m2_sd, -1.0, 1.0),
+                      color=C_BLUE, alpha=0.16, zorder=1)
+    ax_b.fill_between(ls_m2, np.clip(d0_m2 - d0_m2_sd, -1.0, 1.0), np.clip(d0_m2 + d0_m2_sd, -1.0, 1.0),
+                      color=C_ORANGE, alpha=0.16, zorder=1)
+    ax_b.plot(ls_m2, xi_m2, "D-", color=C_BLUE, lw=1.75, ms=3.6, label="RightLoRA ($\\Xi_t$)")
+    ax_b.plot(ls_m2, d0_m2, "o--", color=C_ORANGE, lw=1.45, ms=3.5, label="Immediate ($d=0$)")
     l19 = m2_ind[19]
     ax_b.annotate(f"L19 induction:\n$d=0$: {fmt_num(l19['cos_d0_mean'],2)}\n$\\Xi_t$: +{fmt_num(l19['cos_xi_mean'],2)}",
-                  xy=(19, l19["cos_d0_mean"]), xytext=(7.2, -0.50),
-                  fontsize=7.7, color=C_ORANGE, fontweight="bold",
+                  xy=(19, l19["cos_d0_mean"]), xytext=(6.2, -0.54),
+                  fontsize=8.1, color=C_ORANGE, fontweight="bold",
                   arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.05))
     ax_b.set_xticks(range(0, 24, 3))
     ax_b.set_yticks([-0.5, 0.0, 0.5, 1.0])
-    ax_b.set_xlabel("Mamba-2-130M Layer Index (0\u201323)")
-    ax_b.set_ylabel("Gradient Cosine vs. BPTT")
-    ax_b.set_ylim(-0.56, 1.25)
-    ax_b.set_title("B. Mamba-2-130M (24L) All-Layer Alignment", loc="left", fontsize=9.6, pad=4)
+    ax_b.set_xlabel("Mamba-2-130M Layer Index (0\u201323)", fontsize=8.8)
+    ax_b.set_ylabel("Gradient Cos vs. BPTT ($\\pm$1 SD)", fontsize=8.8)
+    ax_b.set_ylim(-0.62, 1.24)
+    ax_b.set_title("B. Mamba-2-130M (24L) Alignment ($n=5$)", loc="left", fontsize=9.6, pad=5)
     ax_b.grid(True, linestyle="--", alpha=0.28)
-    ax_b.legend(loc="upper left", ncol=2, fontsize=7.6, frameon=True, framealpha=0.95,
-                borderpad=0.24, columnspacing=0.6, handlelength=1.4)
+    ax_b.legend(loc="upper left", ncol=2, fontsize=8.0, frameon=True, framealpha=0.95,
+                borderpad=0.24, columnspacing=0.6, handlelength=1.35)
 
-    # --- Panel C: Schema-Shift Q1->Q4 Accuracy (legend strip above C1 RWKV-7 & C2 Mamba-2) ---
-    c_outer = GridSpecFromSubplotSpec(2, 1, subplot_spec=outer[1, 0], height_ratios=[0.24, 1.0], hspace=0.34)
-    ax_c_leg = fig.add_subplot(c_outer[0, 0])
-    ax_c_leg.axis("off")
-    c_sub = GridSpecFromSubplotSpec(1, 2, subplot_spec=c_outer[1, 0], wspace=0.12)
+    # Panel C: Schema-Shift Q1->Q4 Accuracy with overarching C header + Q4 95% CIs + Q2/Q4 x-dodge
+    c_outer = GridSpecFromSubplotSpec(2, 1, subplot_spec=outer[1, 0], height_ratios=[0.26, 1.0], hspace=0.38)
+    ax_c_hdr = fig.add_subplot(c_outer[0, 0])
+    ax_c_hdr.axis("off")
+    ax_c_hdr.set_title("C. Schema-Shift Q1$\\to$Q4 Acc ($n=5$; Q4 95% CIs)", loc="left", fontsize=9.5, pad=4)
+    c_sub = GridSpecFromSubplotSpec(1, 2, subplot_spec=c_outer[1, 0], wspace=0.14)
     t3b1 = s3["test3b1_wikitext2_long_range_schema_shift"]
-    qs = np.arange(1, 5)
+    qs = np.arange(1, 5, dtype=float)
     q_arms = [
-        ("full_bptt_lora", "Full BPTT", C_TEAL, "*", "-"),
-        ("ra_lora_xi", "RightLoRA", C_BLUE, "D", "-"),
-        ("tbptt_w4", "TBPTT-$w4$", C_AMBER, "s", "-."),
-        ("d0_online", "$d=0$", C_ORANGE, "o", "--"),
-        ("frozen", "Frozen", C_GREY, "x", ":"),
+        ("full_bptt_lora", "Full BPTT", C_TEAL, "*", "-", -0.06),
+        ("ra_lora_xi", "RightLoRA ($\\Xi_t$)", C_BLUE, "D", "-", 0.06),
+        ("tbptt_w4", "TBPTT-$w4$", C_AMBER, "s", "-.", -0.06),
+        ("d0_online", "$d=0$", C_ORANGE, "o", "--", 0.06),
+        ("frozen", "Frozen", C_GREY, "x", ":", 0.00),
     ]
     ax_c1 = None
     for j, (mk_name, m_title) in enumerate([("rwkv7_0.1b", "C1. RWKV-7"), ("mamba2_130m", "C2. Mamba-2")]):
         ax_c = fig.add_subplot(c_sub[0, j])
         if j == 0:
             ax_c1 = ax_c
-        for arm_k, lbl, col, mk, ls in q_arms:
+        for arm_k, lbl, col, mk, ls, dx in q_arms:
             vals = t3b1[mk_name]["arms"][arm_k]["q1_to_q4_acc_mean"]
-            lw = 2.0 if arm_k == "ra_lora_xi" else 1.3
-            ax_c.plot(qs, vals, marker=mk, color=col, linestyle=ls, lw=lw, ms=4.4, label=lbl)
+            lw = 2.0 if arm_k == "ra_lora_xi" else 1.35
+            xs_plot = qs + dx
+            ax_c.plot(xs_plot, vals, marker=mk, color=col, linestyle=ls, lw=lw, ms=4.5, label=lbl)
+            # Plot exact 95% CI at Q4 from sealed JSON
+            q4_st = t3b1[mk_name]["arms"][arm_k]["q4_acc"]
+            lo_e, hi_e = ci_half_from_stat(q4_st, (0.0, 100.0))
+            if (lo_e + hi_e) > 0.0:
+                ax_c.errorbar([xs_plot[-1]], [vals[-1]], yerr=[[lo_e], [hi_e]],
+                              fmt="none", ecolor=col, capsize=2.2, elinewidth=0.95, alpha=0.85)
         ax_c.set_xticks(qs)
-        ax_c.set_xticklabels(["Q1", "Q2", "Q3", "Q4"], fontsize=8.3)
-        ax_c.set_xlabel("Stream Quarter")
-        ax_c.set_ylim(10, 108)
+        ax_c.set_xticklabels(["Q1", "Q2", "Q3", "Q4"], fontsize=8.4)
+        ax_c.set_xlim(0.70, 4.30)
+        ax_c.set_xlabel("Stream Quarter", fontsize=8.6)
+        ax_c.set_ylim(8, 106)
         ax_c.set_yticks([20, 40, 60, 80, 100])
-        ax_c.set_title(m_title, loc="left", fontsize=9.4, pad=4)
+        ax_c.set_title(m_title, loc="left", fontsize=9.1, pad=3)
         ax_c.grid(True, linestyle="--", alpha=0.28)
         if j == 0:
-            ax_c.set_ylabel("Held-Out Acc (%, $n=5$)")
+            ax_c.set_ylabel("Held-Out Acc (%)", fontsize=8.8)
         else:
             ax_c.set_yticklabels([])
 
-    # Shared 3-column legend in dedicated blank strip above C1-C2 (never straddles C2 y-axis spine)
     handles_c, labels_c = ax_c1.get_legend_handles_labels()
-    ax_c_leg.legend(handles_c, labels_c, loc="center", ncol=3, fontsize=7.5,
+    ax_c_hdr.legend(handles_c, labels_c, loc="center", ncol=3, fontsize=7.9,
                     frameon=True, framealpha=0.97, facecolor="white", edgecolor="#CCCCCC",
-                    borderpad=0.22, handlelength=1.25, columnspacing=0.65, handletextpad=0.3)
+                    borderpad=0.22, handlelength=1.25, columnspacing=0.55, handletextpad=0.28)
 
-    # --- Panel D: Live-Measured Autograd RAM Breakdown vs Window w + 8-Thread CPU Speed ---
+    # Panel D: Live-Measured Autograd RAM (Naive Per-Token TBPTT) & ~4% Sparse 8-Thread Speed
     ax_d = fig.add_subplot(outer[1, 1])
     ram_rw = s3["test3a_measured_ram_and_cpu_speed"]["rwkv7_0.1b"]
     ram_m2 = s3["test3a_measured_ram_and_cpu_speed"]["mamba2_130m"]
-    cats = ["$\\Xi_t$\ntrace", "Right-\nLoRA", "TBPTT\n$w=4$", "TBPTT\n$w=16$", "TBPTT\n$w=64$", "TBPTT\n$w=128$"]
+    sp_rw = ram_rw["cpu_speed"]["threads_8"]["online_xi_sparse_tok_per_s"]
+    sp_m2 = ram_m2["cpu_speed"]["threads_8"]["online_xi_sparse_tok_per_s"]
+    cats = ["$\\Xi_t$\ntrace", "Right-\nLoRA", "Naive\n$w=4$", "Naive\n$w=16$", "Naive\n$w=64$", "Naive\n$w=128$"]
     rw_vals = [
         ram_rw["ram_measured"]["online_xi_O1"]["xi_trace_mib_fp32"],
         ram_rw["ram_measured"]["online_xi_O1"]["total_adapt_mib_fp32"],
@@ -730,21 +830,25 @@ def make_fig4(s3: Dict[str, Any]) -> None:
         ram_m2["ram_measured"]["tbptt_w128"]["total_adapt_mib_fp32"],
     ]
     xd = np.arange(len(cats))
-    wd = 0.37
-    b1 = ax_d.bar(xd - wd / 2, rw_vals, width=wd * 0.92, color=C_BLUE, label="RWKV-7-0.1B (107.8 tok/s)")
-    b2 = ax_d.bar(xd + wd / 2, m2_vals, width=wd * 0.92, color=C_TEAL, label="Mamba-2-130M (76.5 tok/s)")
+    wd = 0.39
+    b1 = ax_d.bar(xd - wd / 2, rw_vals, width=wd * 0.90, color=C_BLUE,
+                  label=f"RWKV-7-0.1B (~4% sparse: {fmt_num(sp_rw,1)} t/s)")
+    b2 = ax_d.bar(xd + wd / 2, m2_vals, width=wd * 0.90, color=C_TEAL,
+                  label=f"Mamba-2-130M (~4% sparse: {fmt_num(sp_m2,1)} t/s)")
+    # Consistent MiB labels on all bars (no mixed MiB/GiB)
     for rect, v in list(zip(b1, rw_vals)) + list(zip(b2, m2_vals)):
-        lbl_v = f"{fmt_num(v, 2)}" if v < 10 else (f"{fmt_num(v/1024.0, 2)}G" if v >= 1024 else f"{fmt_num(v, 0)}")
-        ax_d.text(rect.get_x() + rect.get_width() / 2.0, v * 1.15, lbl_v,
-                  ha="center", va="bottom", fontsize=6.9, rotation=0, color=C_DARK)
+        lbl_v = f"{fmt_num(v, 2)}" if v < 10 else (f"{fmt_num(v, 1)}" if v < 100 else f"{fmt_num(v, 0)}")
+        ax_d.text(rect.get_x() + rect.get_width() / 2.0, v * 1.18, lbl_v,
+                  ha="center", va="bottom", fontsize=7.6, rotation=0, color=C_DARK)
     ax_d.set_yscale("log")
-    ax_d.set_ylim(0.15, 2.2e4)
+    ax_d.set_ylim(0.15, 3.8e4)
     ax_d.set_xticks(xd)
-    ax_d.set_xticklabels(cats, fontsize=7.9)
-    ax_d.set_ylabel("Live Measured FP32 RAM (MiB)")
-    ax_d.set_title("D. Measured Autograd RAM & Sparse 8-Thread Speed", loc="left", fontsize=9.5, pad=4)
+    ax_d.set_xticklabels(cats, fontsize=8.1)
+    ax_d.set_xlabel("Method (Naive Per-Token TBPTT, $w$: 4\u2013128)", fontsize=8.5)
+    ax_d.set_ylabel("Live Measured FP32 RAM (MiB)", fontsize=8.8)
+    ax_d.set_title("D. Live RAM (Naive Per-Tok TBPTT) & Sparse Speed", loc="left", fontsize=9.3, pad=5)
     ax_d.grid(True, axis="y", linestyle="--", alpha=0.28)
-    ax_d.legend(loc="upper left", fontsize=7.5, frameon=True, framealpha=0.94, borderpad=0.25)
+    ax_d.legend(loc="upper left", fontsize=7.9, frameon=True, framealpha=0.95, borderpad=0.25)
 
     save_fig(fig, "fig4_pretrained_llm_live_cpu")
 
@@ -760,14 +864,23 @@ def make_fig5(
     s_en_ckpt: Dict[str, Any],
     s_r2: Dict[str, Any],
     s_r3: Dict[str, Any],
+    s_m5: Dict[str, Any],
 ) -> None:
-    fig = plt.figure(figsize=(9.4, 6.2))
-    outer = GridSpec(2, 2, hspace=0.50, wspace=0.27, height_ratios=[1.04, 1.04])
+    fig = plt.figure(figsize=(8.9, 6.75))
+    outer = GridSpec(2, 1, hspace=0.47, height_ratios=[1.05, 1.05])
 
-    # --- Panel A: 48L Mamba-2-1.3B & 24L RWKV-7-1.5B All-Layer Induction Cosines ---
-    ax_a = fig.add_subplot(outer[0, 0])
+    # Row 0: 3 panels (A | B1 | B2) sized generously so every tick & callout is >= 7.8pt with zero collision
+    row0 = GridSpecFromSubplotSpec(1, 3, subplot_spec=outer[0], width_ratios=[1.02, 1.12, 1.32], wspace=0.25)
+
+    # Panel A: 48L Mamba-2-1.3B & 24L RWKV-7-1.5B All-Layer Induction Cosines
+    ax_a = fig.add_subplot(row0[0, 0])
     m2_ind = s1b["models"]["mamba2_1.3b"]["alignment"]["fp32_induction_span64"]["per_layer"]
     rw_ind = s1b["models"]["rwkv7_1.5b"]["alignment"]["fp32_induction_span64"]["per_layer"]
+    m2_ind_up = s1b["models"]["mamba2_1.3b"]["alignment"]["fp32_induction_span64"]["upper_half_layers_mean_cos_xi"]
+    rw_ind_up = s1b["models"]["rwkv7_1.5b"]["alignment"]["fp32_induction_span64"]["upper_half_layers_mean_cos_xi"]
+    m2_pr_up = s1b["models"]["mamba2_1.3b"]["alignment"]["fp32_prose_T64"]["upper_half_layers_mean_cos_xi"]
+    rw_pr_up = s1b["models"]["rwkv7_1.5b"]["alignment"]["fp32_prose_T64"]["upper_half_layers_mean_cos_xi"]
+
     x_m2 = np.linspace(0.0, 1.0, len(m2_ind))
     x_rw = np.linspace(0.0, 1.0, len(rw_ind))
     m2_xi = [r["cos_xi_mean"] for r in m2_ind]
@@ -777,109 +890,124 @@ def make_fig5(
 
     ax_a.axvspan(0.5, 1.0, color="#EAF3FA", alpha=0.45, zorder=0)
     ax_a.axhline(0.0, color="#666666", lw=0.8, linestyle="--", zorder=1)
-    ax_a.plot(x_m2, m2_xi, "-", color=C_BLUE, lw=1.8, marker="D", ms=2.6, markevery=3, label="M2-1.3B RightLoRA")
-    ax_a.plot(x_rw, rw_xi, "-", color=C_TEAL, lw=1.7, marker="s", ms=3.0, markevery=2, label="R7-1.5B RightLoRA")
+    ax_a.plot(x_m2, m2_xi, "-", color=C_BLUE, lw=1.8, marker="D", ms=2.6, markevery=4, label="M2-1.3B $\\Xi_t$")
+    ax_a.plot(x_rw, rw_xi, "-", color=C_TEAL, lw=1.7, marker="s", ms=2.9, markevery=2, label="R7-1.5B $\\Xi_t$")
     ax_a.plot(x_m2, m2_d0, "--", color=C_ORANGE, lw=1.35, label="M2-1.3B $d=0$")
-    ax_a.plot(x_rw, rw_d0, ":", color=C_AMBER, lw=1.55, label="R7-1.5B $d=0$")
+    ax_a.plot(x_rw, rw_d0, ":", color=C_AMBER, lw=1.65, label="R7-1.5B $d=0$")
 
     rw_l19 = rw_ind[19]
     x_l19 = 19.0 / (len(rw_ind) - 1)
-    ax_a.scatter([x_l19], [rw_l19["cos_d0_mean"]], color=C_ORANGE, s=26, zorder=5)
+    ax_a.scatter([x_l19], [rw_l19["cos_d0_mean"]], color=C_AMBER, edgecolor="#7A5200", lw=0.7, s=30, zorder=5)
     ax_a.annotate(
-        f"R7-1.5B L19 ($d=0$): {fmt_num(rw_l19['cos_d0_mean'], 2)}\n(3/3 neg.; $\\Xi_t$: +{fmt_num(rw_l19['cos_xi_mean'], 2)})",
-        xy=(x_l19, rw_l19["cos_d0_mean"]), xytext=(0.14, -0.39),
-        fontsize=7.2, color=C_ORANGE, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.0),
+        f"R7 L19 $d=0$: {fmt_num(rw_l19['cos_d0_mean'], 2)}\n(3/3 neg.; $\\Xi_t$: +{fmt_num(rw_l19['cos_xi_mean'], 2)})",
+        xy=(x_l19, rw_l19["cos_d0_mean"]), xytext=(0.04, -0.45),
+        fontsize=7.8, color="#8A5300", fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_AMBER, lw=1.15),
     )
     m2_l4 = m2_ind[4]
+    rw_l0 = rw_ind[0]
     x_l4 = 4.0 / (len(m2_ind) - 1)
-    ax_a.scatter([x_l4], [m2_l4["cos_xi_mean"]], color=C_BLUE, s=22, zorder=5)
-    ax_a.text(0.03, 0.72, "Min: M2 L4 +0.02\nR7 L0 +0.01", ha="left", va="center",
-              fontsize=6.8, color="#333333",
-              bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#BBBBBB", lw=0.65, alpha=0.92))
-    ax_a.text(0.745, 1.05, "Upper-half ind.: +0.85\u2013+0.95\n(prose: +0.93\u2013+0.95, Tab. 5)",
-              ha="center", va="bottom", fontsize=6.6, color="#004C77", fontweight="bold",
-              bbox=dict(boxstyle="round,pad=0.16", facecolor="#F4F9FD", edgecolor="#9CC4E4", lw=0.6))
+    ax_a.scatter([x_l4], [m2_l4["cos_xi_mean"]], color=C_BLUE, s=24, zorder=5)
+    ax_a.annotate(
+        f"Min: M2 L4 +{fmt_num(m2_l4['cos_xi_mean'], 3)}\nR7 L0 +{fmt_num(rw_l0['cos_xi_mean'], 3)}",
+        xy=(x_l4, m2_l4["cos_xi_mean"]), xytext=(0.01, 0.94),
+        ha="left", va="bottom", fontsize=7.2, color="#333333",
+        bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#BBBBBB", lw=0.65, alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.85),
+        zorder=6,
+    )
+    ax_a.text(
+        0.65, 1.32,
+        f"Up-half: +{fmt_num(min(m2_ind_up,rw_ind_up),2)}\u2013+{fmt_num(max(m2_ind_up,rw_ind_up),2)}\n(prose +{fmt_num(min(m2_pr_up,rw_pr_up),2)}\u2013+{fmt_num(max(m2_pr_up,rw_pr_up),2)})",
+        ha="center", va="bottom", fontsize=7.3, color="#004C77", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.15", facecolor="#F4F9FD", edgecolor="#9CC4E4", lw=0.6),
+        zorder=6,
+    )
     ax_a.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    ax_a.set_xticklabels(["L0", "25%", "50%", "75%", "Top"])
+    ax_a.set_xticklabels(["L0", "25%", "50%", "75%", "Top"], fontsize=8.1)
     ax_a.set_yticks([-0.4, 0.0, 0.4, 0.8, 1.0])
-    ax_a.set_ylim(-0.48, 1.72)
-    ax_a.set_xlabel("Relative Layer Depth $\\ell / (L-1)$ (48L / 24L)")
-    ax_a.set_ylabel("Induction Cos vs. BPTT")
-    ax_a.set_title("A. 1.3B\u20131.5B All-Layer Induction Alignment ($n=3$)", loc="left", fontsize=9.4, pad=5)
+    ax_a.set_ylim(-0.56, 1.70)
+    ax_a.set_xlabel("Relative Depth $\\ell/(L-1)$", fontsize=8.6)
+    ax_a.set_ylabel("Induction Cos vs. BPTT", fontsize=8.6)
+    ax_a.set_title("A. 1.3B\u20131.5B Alignment ($n=3$)", loc="left", fontsize=9.4, pad=31)
     ax_a.grid(True, linestyle="--", alpha=0.25)
-    ax_a.legend(loc="upper center", ncol=2, fontsize=6.9, frameon=True, framealpha=0.95,
-                borderpad=0.20, columnspacing=0.50, handlelength=1.30)
+    ax_a.legend(loc="lower center", bbox_to_anchor=(0.50, 1.01), ncol=2, fontsize=7.6,
+                frameon=False, columnspacing=0.50, handlelength=1.18, labelspacing=0.16)
 
-    # --- Panel B: n=10 8,192-Tok Basque OOD PPL Dot+CI Plots (NO truncated bars!) ---
-    b_sub = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[0, 1], wspace=0.24, width_ratios=[1.05, 1.62])
-
+    # Panel B1: 24L Mamba-2-130M (n=10, T=8192) incl. matched 5e-4 TBPTT-w32 + dashed separator for Frz+r2k
     cb = s_r2["control_b_periodic_state_reset_2048"]
     cd = s_r2["control_d_tbptt_w128_1b_basque"]
     r3_1b = s_r3["part1_1b_basque_tbptt_w32_reset2048"]["held_out_n10_summary"]["overall_ppl"]
     r3_130 = s_r3["part2_130m_basque_tbptt_w32_unreset"]["held_out_n10_summary"]["overall_ppl"]
+    m5_130 = s_m5["held_out_n10_summary"]["overall_ppl"]
 
-    # B1: 24L Mamba-2-130M (n=10, T=8192) point + 95% CI dot plot (incl. Frozen+r2048 & TBPTT-w32)
-    ax_b1 = fig.add_subplot(b_sub[0, 0])
+    ax_b1 = fig.add_subplot(row0[0, 1])
     arms_130 = s_ood["held_out_n10_summary"]["arms"]
     frz130_r = cb["part_c_130m_basque_n10_frozen_reset2048"]["summary"]["overall_ppl"]
     b1_items = [
         ("Frz", arms_130["frozen"]["overall_ppl"], C_GREY, "s", "above"),
         ("$d{=}0$", arms_130["d0_online"]["overall_ppl"], C_ORANGE, "o", "above"),
-        ("Frz\n+r2k", frz130_r, "#444444", "P", "below"),
-        ("$w4$", arms_130["tbptt_w4"]["overall_ppl"], C_AMBER, "^", "above"),
-        ("RL", arms_130["ra_lora_xi"]["overall_ppl"], C_BLUE, "D", "above"),
-        ("$w32$", r3_130, C_TEAL, "^", "below"),
+        ("$w4$", arms_130["tbptt_w4"]["overall_ppl"], C_AMBER, "^", "below"),
+        ("RL\n5e-4", arms_130["ra_lora_xi"]["overall_ppl"], C_BLUE, "D", "above"),
+        ("$w32$\n5e-4", m5_130, C_SKY, "^", "above"),
+        ("$w32$\n1e-3", r3_130, C_TEAL, "^", "below"),
+        ("Frz\n+r2k", frz130_r, "#444444", "P", "above"),
     ]
-    xb1 = np.arange(len(b1_items))
+    xb1 = np.arange(len(b1_items), dtype=float)
+    ax_b1.axvspan(5.5, 6.62, color="#EEF6FC", alpha=0.75, zorder=0)
+    ax_b1.axvline(5.5, color="#557799", lw=0.95, linestyle="--", zorder=1)
     v1 = [st["mean"] for _, st, _, _, _ in b1_items]
     min_v1 = min(v1)
     for idx_i, (lbl, st, col, mk, pos_mode) in enumerate(b1_items):
         val = st["mean"]
         err_lo, err_hi = ci_half_from_stat(st)
         is_best = (val == min_v1)
-        is_rl = (lbl == "RL")
+        is_rl = ("RL" in lbl)
         ax_b1.errorbar(
             [idx_i], [val], yerr=[[err_lo], [err_hi]],
-            fmt=mk, color=col, markersize=6.0 if (is_best or is_rl) else 5.0,
-            capsize=2.4, elinewidth=1.25 if (is_best or is_rl) else 1.0,
-            markeredgecolor="white", markeredgewidth=0.5,
+            fmt=mk, color=col, markersize=5.8 if (is_best or is_rl) else 4.9,
+            capsize=2.2, elinewidth=1.25 if (is_best or is_rl) else 1.0,
+            markeredgecolor="white", markeredgewidth=0.5, zorder=4,
         )
         if pos_mode == "above":
-            y_txt = val + err_hi + 2.2
+            y_txt = val + err_hi + 2.4
             va_txt = "bottom"
         else:
-            y_txt = val - err_lo - 2.3
+            y_txt = val - err_lo - 2.4
             va_txt = "top"
         txt_col = C_TEAL if is_best else (C_BLUE if is_rl else C_DARK)
         ax_b1.text(idx_i, y_txt, fmt_num(val, 1),
-                   ha="center", va=va_txt, fontsize=6.6,
+                   ha="center", va=va_txt, fontsize=7.6,
                    fontweight="bold" if (is_best or is_rl) else "normal", color=txt_col)
+    ax_b1.text(2.5, 162.5, "Un-reset (5e-4; $w32$ 1e-3)", ha="center", va="center",
+               fontsize=7.6, color="#444444", fontweight="bold")
+    ax_b1.text(6.05, 162.5, "Rst", ha="center", va="center",
+               fontsize=7.6, color="#004C77", fontweight="bold")
     ax_b1.set_xticks(xb1)
-    ax_b1.set_xticklabels([l for l, _, _, _, _ in b1_items], fontsize=6.4)
+    ax_b1.set_xticklabels([l for l, _, _, _, _ in b1_items], fontsize=7.6)
     ax_b1.set_xlim(-0.62, len(b1_items) - 0.38)
-    ax_b1.set_ylim(72, 156)
-    ax_b1.set_yticks([80, 100, 120, 140])
-    ax_b1.set_ylabel("Basque 8k PPL ($\\downarrow$, 95% CI)")
-    ax_b1.set_title("B1. 130M Un-reset", loc="left", fontsize=8.8, pad=5)
+    ax_b1.set_ylim(70, 171)
+    ax_b1.set_yticks([80, 100, 120, 140, 160])
+    ax_b1.set_ylabel("Basque 8k PPL ($\\downarrow$, 95% CI)", fontsize=8.6)
+    ax_b1.set_title("B1. 130M Basque ($n=10$)", loc="left", fontsize=9.4, pad=10)
     ax_b1.grid(True, axis="y", linestyle="--", alpha=0.25)
 
-    # B2: 48L Mamba-2-1.3B RX 7900 XTX GPU (n=10, T=8192): Un-reset vs Reset-2048 Dot+CI
-    ax_b2 = fig.add_subplot(b_sub[0, 1])
+    # Panel B2: 48L Mamba-2-1.3B RX 7900 XTX GPU (n=10, T=8192): Un-reset vs Reset-2048
+    ax_b2 = fig.add_subplot(row0[0, 2])
     arms_1b = s_gpu_1b["step2_held_out_evaluation"]["arms"]
     arms_1b_r = cb["part_d_1b_basque_n10_adaptive_under_reset2048"]["arms"]
     b2_items = [
-        ("$w128$", cd["held_out_n10_summary"]["overall_ppl"], "#8C564B", "v", "above"),
+        ("w128", cd["held_out_n10_summary"]["overall_ppl"], "#8C564B", "v", "above"),
         ("SVD", arms_1b["rightlora_xi_svdB"]["overall_ppl"], C_PURPLE, "s", "above"),
-        ("$d{=}0$", arms_1b["d0_online"]["overall_ppl"], C_ORANGE, "o", "above"),
+        ("$d{=}0$", arms_1b["d0_online"]["overall_ppl"], C_ORANGE, "o", "below"),
         ("RL", arms_1b["rightlora_xi"]["overall_ppl"], C_BLUE, "D", "above"),
-        ("$w32$", arms_1b["tbptt_w32"]["overall_ppl"], C_TEAL, "^", "below"),
-        ("Frz\n+r2k", arms_1b_r["frozen_reset2048"]["overall_ppl"], "#444444", "P", "above"),
-        ("$d{=}0$\n+r2k", arms_1b_r["d0_online_reset2048"]["overall_ppl"], C_ORANGE, "o", "below"),
-        ("$w32$\n+r2k", r3_1b, C_TEAL, "^", "above"),
-        ("RL\n+r2k", arms_1b_r["rightlora_xi_reset2048"]["overall_ppl"], C_BLUE, "D", "below"),
+        ("w32", arms_1b["tbptt_w32"]["overall_ppl"], C_TEAL, "^", "below"),
+        ("Frz", arms_1b_r["frozen_reset2048"]["overall_ppl"], "#444444", "P", "above"),
+        ("$d{=}0$", arms_1b_r["d0_online_reset2048"]["overall_ppl"], C_ORANGE, "o", "below"),
+        ("w32", r3_1b, C_TEAL, "^", "above"),
+        ("RL", arms_1b_r["rightlora_xi_reset2048"]["overall_ppl"], C_BLUE, "D", "below"),
     ]
-    xb2 = np.arange(len(b2_items))
+    xb2 = np.arange(len(b2_items), dtype=float)
     ax_b2.axvspan(4.5, 8.65, color="#EEF6FC", alpha=0.75, zorder=0)
     ax_b2.axvline(4.5, color="#557799", lw=0.95, linestyle="--", zorder=1)
     v2 = [st["mean"] for _, st, _, _, _ in b2_items]
@@ -891,37 +1019,40 @@ def make_fig5(
         is_best = (idx_i < 5 and val == min_v2_unreset) or (idx_i >= 5 and val == min_v2_reset)
         ax_b2.errorbar(
             [idx_i], [val], yerr=[[err_lo], [err_hi]],
-            fmt=mk, color=col, markersize=5.8 if is_best else 4.7,
-            capsize=2.0, elinewidth=1.2 if is_best else 0.9, markeredgecolor="white", markeredgewidth=0.5,
+            fmt=mk, color=col, markersize=5.8 if is_best else 4.8,
+            capsize=2.0, elinewidth=1.2 if is_best else 0.95, markeredgecolor="white", markeredgewidth=0.5,
             zorder=4,
         )
         if pos_mode == "above":
-            y_txt = val + err_hi + 0.65
+            y_txt = val + err_hi + 0.72
             va_txt = "bottom"
         else:
-            y_txt = val - err_lo - 0.65
+            y_txt = val - err_lo - 0.72
             va_txt = "top"
         txt_col = C_BLUE if idx_i == 8 else (C_TEAL if idx_i == 4 else C_DARK)
         ax_b2.text(idx_i, y_txt, fmt_num(val, 1),
-                   ha="center", va=va_txt, fontsize=6.2,
+                   ha="center", va=va_txt, fontsize=7.6,
                    fontweight="bold" if is_best else "normal",
                    color=txt_col)
     frz_1b_ppl = arms_1b["frozen"]["overall_ppl"]["mean"]
-    ax_b2.text(2.0, 43.3, f"Un-reset (Frz: {fmt_num(frz_1b_ppl, 1)})",
-               ha="center", va="center", fontsize=6.1, color="#8F2200", fontweight="bold",
-               bbox=dict(boxstyle="round,pad=0.15", facecolor="#FDEFE8", edgecolor=C_ORANGE, lw=0.7))
-    ax_b2.text(6.6, 43.3, "Reset-2k\n(RL 10/10 all)", ha="center", va="center",
-               fontsize=6.1, color="#004C77", fontweight="bold")
+    ax_b2.text(1.95, 44.3, f"Un-reset (2e-3)\nFrz: {fmt_num(frz_1b_ppl, 1)}",
+               ha="center", va="center", fontsize=7.5, color="#8F2200", fontweight="bold",
+               bbox=dict(boxstyle="round,pad=0.18", facecolor="#FDEFE8", edgecolor=C_ORANGE, lw=0.7))
+    ax_b2.text(6.55, 44.3, "Reset-2k (5e-4)\nRL 10/10 overall", ha="center", va="center",
+               fontsize=7.5, color="#004C77", fontweight="bold")
     ax_b2.set_xticks(xb2)
-    ax_b2.set_xticklabels([l for l, _, _, _, _ in b2_items], fontsize=5.8)
-    ax_b2.set_xlim(-0.65, len(b2_items) - 0.35)
-    ax_b2.set_ylim(21.2, 46.5)
+    ax_b2.set_xticklabels([l for l, _, _, _, _ in b2_items], fontsize=7.4)
+    ax_b2.set_xlim(-0.68, len(b2_items) - 0.32)
+    ax_b2.set_ylim(21.0, 48.2)
     ax_b2.set_yticks([24, 28, 32, 36, 40])
-    ax_b2.set_title("B2. 1.3B GPU (Un-reset & Reset-2k)", loc="left", fontsize=8.6, pad=5)
+    ax_b2.set_title("B2. 1.3B GPU (Un-reset & Reset-2k)", loc="left", fontsize=9.4, pad=10)
     ax_b2.grid(True, axis="y", linestyle="--", alpha=0.25)
 
-    # --- Panel C: Live 48L Mamba-2-1.3B RX 7900 XTX VRAM Scaling Ladder ---
-    ax_c = fig.add_subplot(outer[1, 0])
+    # Row 1: Panels C and D
+    row1 = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], width_ratios=[1.14, 1.0], wspace=0.27)
+
+    # Panel C: Live 48L Mamba-2-1.3B RX 7900 XTX VRAM Scaling Ladder
+    ax_c = fig.add_subplot(row1[0, 0])
     lad = s_gpu_1b["step3_vram_scaling_ladder"]
     p1_ck = s_en_ckpt["part1_checkpointed_tbptt_ladder"]
     cc = s_r2["control_c_ckpt_tbptt_segment_ablation"]
@@ -946,60 +1077,73 @@ def make_fig5(
 
     cap_gib = float(lad["vram_cap_gib"])
     static_gib = float(s_gpu_1b["model"]["static_weights_vram_mib"]) / 1024.0
+    slope_mib = float(lad["tbptt_linear_slope_mib_per_tok"])
+    r_lo = ck256n_y[-1] / rl_y[-1]
+    r_hi = ck128_y[-1] / rl_y[-1]
 
-    ax_c.axhline(cap_gib, color="#B22222", lw=1.1, linestyle="--", label=f"GPU cap ({fmt_num(cap_gib,1)} GiB)")
-    ax_c.axhline(static_gib, color=C_GREY, lw=0.9, linestyle=":", label=f"Static ({fmt_num(static_gib,2)} GiB)")
+    ax_c.axhline(cap_gib, color="#B22222", lw=1.15, linestyle="--", label=f"Cap ({fmt_num(cap_gib,1)} GiB)")
+    ax_c.axhline(static_gib, color=C_GREY, lw=0.95, linestyle=":", label=f"Static ({fmt_num(static_gib,2)} GiB)")
 
-    ax_c.plot(tb_x, tb_y, "o-", color=C_ORANGE, lw=1.65, ms=4.0, label="TBPTT no-ckpt (13.0 MiB/t)")
-    ax_c.plot([tb_x[-1], 2048], [tb_y[-1], cap_gib], "--", color=C_ORANGE, lw=1.2)
-    ax_c.scatter([2048], [cap_gib], marker="X", s=60, color=C_ORANGE, edgecolor="#8F1111", lw=0.6, zorder=6)
+    ax_c.plot(tb_x, tb_y, "o-", color=C_ORANGE, lw=1.7, ms=4.0,
+              label=f"No-ckpt ({fmt_num(slope_mib,1)} MiB/t)")
+    ax_c.plot([tb_x[-1], 2048], [tb_y[-1], cap_gib], "--", color=C_ORANGE, lw=1.25)
+    ax_c.scatter([2048], [cap_gib], marker="X", s=64, color=C_ORANGE, edgecolor="#8F1111", lw=0.6, zorder=6)
 
-    ax_c.plot(ck32_x, ck32_y, "s-", color=C_PURPLE, lw=1.65, ms=4.0, label="Ckpt $C_{\\mathrm{sub}}{=}32$ (OOM 8k)")
-    ax_c.plot([ck32_x[-1], 8192], [ck32_y[-1], cap_gib], "--", color="#B22222", lw=1.2)
-    ax_c.scatter([8192], [cap_gib], marker="X", s=62, color="#B22222", zorder=6)
+    ax_c.plot(ck32_x, ck32_y, "s-", color=C_PURPLE, lw=1.7, ms=4.0, label="Ckpt $C{=}32$ (OOM 8k)")
+    ax_c.plot([ck32_x[-1], 8192], [ck32_y[-1], cap_gib], "--", color="#B22222", lw=1.25)
+    ax_c.scatter([8192], [cap_gib], marker="X", s=64, color="#B22222", zorder=6)
 
-    ax_c.plot(ck128_x, ck128_y, "^-", color=C_TEAL, lw=1.55, ms=4.3, label="Ckpt $C_{\\mathrm{sub}}{=}128$ (10.7 GiB)")
-    ax_c.plot(ck256n_x, ck256n_y, "v--", color="#4477AA", lw=1.35, ms=4.3, label="Ckpt $C_{\\mathrm{seg}}{=}256$/in32 (9.1 GiB)")
+    ax_c.plot(ck128_x, ck128_y, "^-", color=C_TEAL, lw=1.6, ms=4.5,
+              label=f"Ckpt $C{{=}}128$ ({fmt_num(ck128_y[-1],2)}G)")
+    ax_c.plot(ck256n_x, ck256n_y, "v--", color="#4477AA", lw=1.45, ms=4.5,
+              label=f"Ckpt $256$/in32 ({fmt_num(ck256n_y[-1],2)}G)")
 
-    ax_c.plot(rl_x, rl_y, "D-", color=C_BLUE, lw=2.0, ms=4.6, label=f"RightLoRA $C{{=}}32$ ({fmt_num(rl_y[-1],2)} GiB)")
+    ax_c.plot(rl_x, rl_y, "D-", color=C_BLUE, lw=2.0, ms=4.6,
+              label=f"RightLoRA $C{{=}}32$ ({fmt_num(rl_y[-1],2)}G)")
 
-    # Place OOM annotations cleanly in open whitespace (zero overlap with legend or plotted lines!)
+    # Place OOM annotations cleanly ABOVE cap line with wide separation from legend and each other
     ax_c.annotate(
-        "No-ckpt OOM\n$w{=}2048$",
-        xy=(2048, cap_gib), xytext=(620, 19.3),
-        ha="center", fontsize=6.4, color="#B84A00", fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=0.95),
+        "No-ckpt OOM\n$w{=}2$k",
+        xy=(2048, cap_gib), xytext=(780, 26.2),
+        ha="center", va="center", fontsize=7.5, color="#B84A00", fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.0),
     )
     ax_c.annotate(
-        "$C_{\\mathrm{sub}}{=}32$ OOM\n$w{=}8192$",
-        xy=(8192, cap_gib), xytext=(19000, 18.0),
-        ha="center", fontsize=6.5, color="#8F1111", fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color="#B22222", lw=0.95),
+        "$C_{\\mathrm{sub}}{=}32$ OOM\n$w{=}8$k",
+        xy=(8192, cap_gib), xytext=(6900, 26.2),
+        ha="center", va="center", fontsize=7.5, color="#8F1111", fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color="#B22222", lw=1.0),
     )
-    ax_c.text(20000, 10.0, "2.93\u20133.46$\\times$\nRightLoRA", ha="center", va="center",
-              fontsize=6.4, color="#00664B", fontweight="bold")
-    ax_c.text(420, 0.75, "RightLoRA flat 3.11 GiB (updates every 32 tok)",
-              ha="center", fontsize=6.5, color=C_BLUE, fontweight="bold")
+    ax_c.annotate(
+        f"{fmt_num(r_lo,2)}\u2013{fmt_num(r_hi,2)}$\\times$ RL",
+        xy=(8192, ck256n_y[-1]), xytext=(5200, 5.1),
+        ha="center", va="center", fontsize=7.6, color="#00664B", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#9CD8C8", lw=0.65, alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color=C_TEAL, lw=0.95),
+    )
+    ax_c.text(170, 0.72, f"RightLoRA flat {fmt_num(rl_y[-1],2)} GiB (updates/32t)",
+              ha="center", fontsize=7.7, color=C_BLUE, fontweight="bold")
     ax_c.set_xscale("log", base=2)
-    ax_c.set_xlim(2.6, 54000)
-    ax_c.set_xticks([4, 16, 64, 256, 1024, 2048, 8192])
-    ax_c.set_xticklabels(["4", "16", "64", "256", "1k", "2k", "8k"])
-    ax_c.set_ylim(0.0, 26.5)
+    ax_c.set_xlim(3.0, 16500)
+    ax_c.set_xticks([4, 16, 64, 256, 512, 1024, 2048, 4096, 8192])
+    ax_c.set_xticklabels(["4", "16", "64", "256", "512", "1k", "2k", "4k", "8k"], fontsize=8.0)
+    ax_c.set_ylim(0.0, 29.2)
     ax_c.set_yticks([0, 5, 10, 15, 20, 25])
-    ax_c.set_xlabel("RightLoRA Stream $T$  /  TBPTT Window $w$")
-    ax_c.set_ylabel("Live Peak VRAM (GiB)")
-    ax_c.set_title("C. Live 48L 1.3B GPU VRAM Ladder (RX 7900 XTX)", loc="left", fontsize=9.3, pad=5)
+    ax_c.set_xlabel("RightLoRA Stream $T$ / TBPTT Window $w$", fontsize=8.6)
+    ax_c.set_ylabel("Live Peak VRAM (GiB)", fontsize=8.6)
+    ax_c.set_title("C. Live 48L 1.3B GPU VRAM Ladder (RX 7900 XTX)", loc="left", fontsize=9.4, pad=5)
     ax_c.grid(True, linestyle="--", alpha=0.25)
-    ax_c.legend(loc="upper left", fontsize=6.15, frameon=True, framealpha=0.95,
-                borderpad=0.18, handlelength=1.20, labelspacing=0.26)
+    ax_c.legend(loc="upper left", fontsize=7.3, frameon=True, framealpha=0.95,
+                borderpad=0.18, handlelength=1.15, labelspacing=0.22)
 
-    # --- Panel D: 64L 7B-Shape RX 7900 XTX Chunkwise VRAM & Speedup ---
-    ax_d = fig.add_subplot(outer[1, 1])
+    # Panel D: 64L 7B-Shape RX 7900 XTX Chunkwise VRAM (activations+traces only, excl. weights)
+    ax_d = fig.add_subplot(row1[0, 1])
     ml7b = s_gpu_chunk["part_b_gpu_benchmarks"]["full_multilayer_vram_and_speed"]["7B-shape"]["cells"]
     hs = ["512", "2048", "8192", "16384"]
     xd = np.arange(len(hs))
     wb = 0.20
-    cap_mib_7b = float(s_gpu_chunk["environment"]["gpu_vram_enforced_cap_GiB"]) * 1024.0
+    cap_gib_7b = float(s_gpu_chunk["environment"]["gpu_vram_enforced_cap_GiB"])
+    cap_mib_7b = cap_gib_7b * 1024.0
 
     m2_cw = [ml7b["mamba2_ssd"][h]["chunkwise_xi_c64"]["peak_vram_MiB"] for h in hs]
     gd_cw = [ml7b["gated_deltanet"][h]["chunkwise_xi_c64"]["peak_vram_MiB"] for h in hs]
@@ -1009,8 +1153,10 @@ def make_fig5(
     gd_oom = [ml7b["gated_deltanet"][h]["chunkwise_full_bptt"]["oom"] for h in hs]
 
     ax_d.axhline(cap_mib_7b, color="#B22222", lw=1.2, linestyle="--", zorder=2)
-    ax_d.bar(xd - 1.5 * wb, m2_cw, width=wb * 0.9, color=C_BLUE, label="M2 RightLoRA (263 MiB)")
-    ax_d.bar(xd - 0.5 * wb, gd_cw, width=wb * 0.9, color=C_TEAL, label="GDN RightLoRA (270 MiB)")
+    ax_d.bar(xd - 1.5 * wb, m2_cw, width=wb * 0.9, color=C_BLUE,
+             label=f"M2 RightLoRA ({fmt_num(m2_cw[-1],0)} MiB)")
+    ax_d.bar(xd - 0.5 * wb, gd_cw, width=wb * 0.9, color=C_TEAL,
+             label=f"GDN RightLoRA ({fmt_num(gd_cw[-1],0)} MiB)")
     b_m2 = ax_d.bar(xd + 0.5 * wb, m2_bp, width=wb * 0.9, color=C_ORANGE, label="M2 Full-BPTT")
     b_gd = ax_d.bar(xd + 1.5 * wb, gd_bp, width=wb * 0.9, color=C_PURPLE, label="GDN Full-BPTT")
 
@@ -1024,35 +1170,38 @@ def make_fig5(
             b_gd[i].set_edgecolor("#B22222")
             b_gd[i].set_hatch("///")
         if m2_oom[i] and gd_oom[i]:
-            ax_d.text(xd[i] + 1.0 * wb, cap_mib_7b * 1.15, "OOM", ha="center", va="bottom",
-                      fontsize=7.2, color="#B22222", fontweight="bold")
+            ax_d.text(xd[i] + 1.0 * wb, cap_mib_7b * 1.18, "OOM", ha="center", va="bottom",
+                      fontsize=8.0, color="#B22222", fontweight="bold")
 
     sp_m2 = ml7b["mamba2_ssd"]["512"]["speedup_cw_vs_seq"]
     sp_gd = ml7b["gated_deltanet"]["512"]["speedup_cw_vs_seq"]
     ax_d.text(
-        0.03, 9800, f"vs. our seq. GPU loop\n($T{{=}}512$): {fmt_num(sp_m2,1)}$\\times$ / {fmt_num(sp_gd,1)}$\\times$",
-        ha="center", va="center", fontsize=6.3, color="#004C77", fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.17", facecolor="#EAF3FA", edgecolor=C_BLUE, lw=0.75),
+        -0.44, 10800,
+        f"Speedup ($T{{=}}512$):\n{fmt_num(sp_m2,1)}$\\times$ M2\n{fmt_num(sp_gd,1)}$\\times$ GDN",
+        ha="left", va="center", fontsize=7.3, color="#004C77", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.14", facecolor="#EAF3FA", edgecolor=C_BLUE, lw=0.75),
+        zorder=6,
     )
-    ax_d.text(0.55, cap_mib_7b * 1.16, "22.78 GiB cap", ha="center", fontsize=7.0, color="#B22222", fontweight="bold")
+    ax_d.text(0.68, cap_mib_7b * 1.22, f"{fmt_num(cap_gib_7b,2)} GiB cap", ha="center",
+              fontsize=7.8, color="#B22222", fontweight="bold")
     ax_d.set_yscale("log")
-    ax_d.set_ylim(100, 2.35e5)
+    ax_d.set_ylim(100, 3.6e5)
     ax_d.set_yticks([256, 1024, 4096, 16384])
-    ax_d.set_yticklabels(["256M", "1G", "4G", "16G"])
+    ax_d.set_yticklabels(["256M", "1G", "4G", "16G"], fontsize=8.2)
     ax_d.set_xticks(xd)
-    ax_d.set_xticklabels(["512", "2,048", "8,192", "16,384"])
-    ax_d.set_xlabel("Sequence Length $T$ ($C=64$, fp32)")
-    ax_d.set_ylabel("Peak GPU VRAM")
-    ax_d.set_title("D. 64L 7B-Shape Chunkwise GPU VRAM & Speedup", loc="left", fontsize=9.3, pad=5)
+    ax_d.set_xticklabels(["512", "2,048", "8,192", "16,384"], fontsize=8.2)
+    ax_d.set_xlabel("Sequence Length $T$ ($C=64$, fp32)", fontsize=8.6)
+    ax_d.set_ylabel("Peak GPU VRAM (activ.+traces, excl. wts)", fontsize=8.4)
+    ax_d.set_title("D. 64L 7B-Shape VRAM (Activ.+Traces, Excl. Wts)", loc="left", fontsize=9.2, pad=5)
     ax_d.grid(True, axis="y", linestyle="--", alpha=0.25)
-    ax_d.legend(loc="upper left", ncol=2, fontsize=6.8, frameon=True, framealpha=0.95,
-                borderpad=0.20, columnspacing=0.45, handlelength=1.2)
+    ax_d.legend(loc="upper left", ncol=2, fontsize=7.5, frameon=True, framealpha=0.95,
+                borderpad=0.20, columnspacing=0.45, handlelength=1.15)
 
     save_fig(fig, "fig5_scale_1b_and_gpu_ood")
 
 
 # ==============================================================================
-# FIGURE 6: RightLoRA-Stitch-w Alignment, Live 8k Streaming, and 64k Continual Pareto
+# FIGURE 6: RightLoRA-Stitch-w Alignment, Live 8k Streaming, and English Control
 # ==============================================================================
 def _t_ci95_half(vals: List[float]) -> Tuple[float, float]:
     a = np.asarray(vals, dtype=np.float64)
@@ -1062,6 +1211,18 @@ def _t_ci95_half(vals: List[float]) -> Tuple[float, float]:
     return m, hw
 
 
+def _holm_adjust(p_map: Dict[str, float]) -> Dict[str, float]:
+    items = sorted(p_map.items(), key=lambda kv: kv[1])
+    m = len(items)
+    out: Dict[str, float] = {}
+    prev = 0.0
+    for i, (k, p) in enumerate(items):
+        adj = min(1.0, max(prev, (m - i) * float(p)))
+        out[k] = adj
+        prev = adj
+    return out
+
+
 def make_fig6(
     g2a: Dict[str, Any],
     g2b: Dict[str, Any],
@@ -1069,71 +1230,95 @@ def make_fig6(
     s_en_ckpt: Dict[str, Any],
     s_r2: Dict[str, Any],
     s_r3: Dict[str, Any],
+    s_ar2: Dict[str, Any],
 ) -> None:
     """Emit clean 2x2 fig6_stitch.{pdf,png}: A1-A2 induction cosines + B1-B2 live 8k streaming."""
-    fig = plt.figure(figsize=(8.8, 5.55))
-    outer = GridSpec(2, 2, hspace=0.48, wspace=0.28, width_ratios=[1.10, 1.05])
+    fig = plt.figure(figsize=(8.4, 6.05))
+    outer = GridSpec(2, 2, hspace=0.52, wspace=0.28, width_ratios=[1.05, 1.12])
 
-    # --- Column 1 (A1 & A2): Layer-wise induction cosines (Mamba-2-1.3B fp32 & RWKV-7-1.5B) ---
+    # Column 1 (A1 & A2): Layer-wise induction cosines (Mamba-2-1.3B fp32 & RWKV-7-1.5B)
     m2_m = g2a["mamba2_1.3b_fp32"]["methods"]
     rw_m = g2a["rwkv7_1.5b_bf16"]["methods"]
     x_m2 = np.linspace(0.0, 1.0, g2a["mamba2_1.3b_fp32"]["L"])
     x_rw = np.linspace(0.0, 1.0, g2a["rwkv7_1.5b_bf16"]["L"])
 
     ax_a1 = fig.add_subplot(outer[0, 0])
-    ax_a1.axhline(0.0, color="#777777", lw=0.75, linestyle="--", zorder=1)
-    ax_a1.plot(x_m2, m2_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.55, label="0-hop ($\\Xi_t$)")
-    ax_a1.plot(x_m2, m2_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.65, label="TBPTT-$w32$")
-    ax_a1.plot(x_m2, m2_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.65, marker="^", ms=2.8, markevery=4, label="Stitch-$w8$")
-    ax_a1.plot(x_m2, m2_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=2.9, markevery=4, label="Stitch-$w32$")
+    ax_a1.axhline(0.0, color="#777777", lw=0.8, linestyle="--", zorder=1)
+    ax_a1.plot(x_m2, m2_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.6, label="0-hop ($\\Xi_t$)")
+    ax_a1.plot(x_m2, m2_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.7, label="TBPTT-$w32$")
+    ax_a1.plot(x_m2, m2_m["stitch_w8"]["per_layer_cos"], "-.", color=C_TEAL, lw=1.65, marker="^", ms=3.0, markevery=4, label="Stitch-$w8$")
+    ax_a1.plot(x_m2, m2_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=3.1, markevery=4, label="Stitch-$w32$")
+
     x_l4 = 4.0 / 47.0
-    ax_a1.scatter([x_l4, x_l4], [m2_m["0hop"]["L4_cos"], m2_m["stitch_w32"]["L4_cos"]], color=[C_SKY, C_BLUE], s=26, zorder=6)
+    ax_a1.scatter([x_l4, x_l4], [m2_m["0hop"]["L4_cos"], m2_m["stitch_w32"]["L4_cos"]], color=[C_SKY, C_BLUE], s=28, zorder=6)
+    # Place L4 box cleanly in lower-left/bottom whitespace below all curves (0-hop & w32 are >=0.33 past x=0.22 except x=0.34)
     ax_a1.annotate(
         f"L4: +{fmt_num(m2_m['0hop']['L4_cos'],2)}$\\to$+{fmt_num(m2_m['stitch_w32']['L4_cos'],2)}",
-        xy=(x_l4, m2_m["stitch_w32"]["L4_cos"]), xytext=(0.24, 0.24),
-        fontsize=7.6, color="#004C77", fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#9CC4E4", lw=0.65, alpha=0.95),
+        xy=(x_l4, m2_m["stitch_w32"]["L4_cos"]), xytext=(0.24, -0.14),
+        ha="center", va="center", fontsize=8.0, color="#004C77", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#9CC4E4", lw=0.7, alpha=0.96),
         arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.0),
     )
-    ax_a1.text(0.02, 1.07, f"L0 plateau: +{fmt_num(m2_m['stitch_w32']['L0_cos'],2)} ($\\Delta_{{\\mathrm{{upper}}}}\\geq w$)",
-               fontsize=7.3, color="#444444", ha="left")
-    ax_a1.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    ax_a1.set_xticklabels(["L0", "25%", "50%", "75%", "L47"], fontsize=8.2)
-    ax_a1.set_yticks([0.0, 0.5, 1.0])
-    ax_a1.set_ylim(-0.15, 1.24)
-    ax_a1.set_ylabel("Cos vs. BPTT")
-    ax_a1.set_title("A1. 48L Mamba-2-1.3B Induction ($n=3$)", loc="left", fontsize=9.6, pad=5)
-    ax_a1.grid(True, linestyle="--", alpha=0.25)
-    ax_a1.legend(loc="lower right", ncol=2, fontsize=7.2, frameon=True, framealpha=0.95,
-                 borderpad=0.22, columnspacing=0.50, handlelength=1.35)
-
-    ax_a2 = fig.add_subplot(outer[1, 0])
-    ax_a2.axhline(0.0, color="#777777", lw=0.75, linestyle="--", zorder=1)
-    ax_a2.plot(x_rw, rw_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.55, label="0-hop ($\\Xi_t$)")
-    ax_a2.plot(x_rw, rw_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.65, label="TBPTT-$w32$")
-    ax_a2.plot(x_rw, rw_m["stitch_w8"]["per_layer_cos"], "-", color=C_TEAL, lw=1.65, marker="^", ms=3.0, markevery=2, label="Stitch-$w8$")
-    ax_a2.plot(x_rw, rw_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=3.1, markevery=2, label="Stitch-$w32$")
-    x_l21 = 21.0 / 23.0
-    ax_a2.scatter([x_l21], [rw_m["tbptt_w32"]["min_layer_cos"]], color=C_ORANGE, s=26, zorder=6)
-    ax_a2.annotate(
-        f"$w32$ L21: {fmt_num(rw_m['tbptt_w32']['min_layer_cos'],2)}",
-        xy=(x_l21, rw_m["tbptt_w32"]["min_layer_cos"]), xytext=(0.45, -0.17),
-        fontsize=7.5, color="#B84A00", fontweight="bold",
+    # Highlight unobstructed TBPTT-w32 dip at L33 (-0.0078)
+    x_l33 = 33.0 / 47.0
+    ax_a1.scatter([x_l33], [m2_m["tbptt_w32"]["min_layer_cos"]], color=C_ORANGE, s=26, zorder=6)
+    ax_a1.annotate(
+        f"$w32$ L33: {fmt_num(m2_m['tbptt_w32']['min_layer_cos'],3)}",
+        xy=(x_l33, m2_m["tbptt_w32"]["min_layer_cos"]), xytext=(0.76, -0.17),
+        ha="center", va="center", fontsize=7.8, color="#B84A00", fontweight="bold",
         arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=0.95),
     )
-    ax_a2.text(0.02, 1.07, f"L0 plateau: +{fmt_num(rw_m['stitch_w32']['L0_cos'],2)} (mean +{fmt_num(rw_m['stitch_w32']['all_mean_cos'],2)})",
-               fontsize=7.3, color="#444444", ha="left")
+    ax_a1.text(
+        0.01, 1.07,
+        f"Stitch-$w32$ ($w{{=}}32$, 64t lag): L0 +{fmt_num(m2_m['stitch_w32']['L0_cos'],2)}\n(boundary-crossing lags truncated, Prop. 1)",
+        fontsize=7.5, color="#333333", ha="left", va="bottom", linespacing=1.12,
+    )
+    ax_a1.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
+    ax_a1.set_xticklabels(["L0", "25%", "50%", "75%", "L47"], fontsize=8.4)
+    ax_a1.set_yticks([0.0, 0.5, 1.0])
+    ax_a1.set_ylim(-0.26, 1.34)
+    ax_a1.set_ylabel("Cos vs. BPTT", fontsize=8.8)
+    ax_a1.set_title("A1. 48L Mamba-2-1.3B Induction ($n=3$)", loc="left", fontsize=9.6, pad=24)
+    ax_a1.grid(True, linestyle="--", alpha=0.25)
+    # Shared legend cleanly ABOVE A1 (zero occlusion of L33 negative dip!)
+    ax_a1.legend(loc="lower center", bbox_to_anchor=(0.50, 1.01), ncol=4, fontsize=7.8,
+                 frameon=False, columnspacing=0.55, handlelength=1.30, handletextpad=0.25)
+
+    ax_a2 = fig.add_subplot(outer[1, 0])
+    ax_a2.axhline(0.0, color="#777777", lw=0.8, linestyle="--", zorder=1)
+    ax_a2.plot(x_rw, rw_m["0hop"]["per_layer_cos"], "--", color=C_SKY, lw=1.6, label="0-hop ($\\Xi_t$)")
+    ax_a2.plot(x_rw, rw_m["tbptt_w32"]["per_layer_cos"], ":", color=C_ORANGE, lw=1.7, label="TBPTT-$w32$")
+    ax_a2.plot(x_rw, rw_m["stitch_w8"]["per_layer_cos"], "-.", color=C_TEAL, lw=1.65, marker="^", ms=3.1, markevery=2, label="Stitch-$w8$")
+    ax_a2.plot(x_rw, rw_m["stitch_w32"]["per_layer_cos"], "-", color=C_BLUE, lw=2.1, marker="D", ms=3.2, markevery=2, label="Stitch-$w32$")
+    x_l21 = 21.0 / 23.0
+    ax_a2.scatter([x_l21], [rw_m["tbptt_w32"]["min_layer_cos"]], color=C_ORANGE, s=28, zorder=6)
+    ax_a2.annotate(
+        f"$w32$ L21: {fmt_num(rw_m['tbptt_w32']['min_layer_cos'],2)}",
+        xy=(x_l21, rw_m["tbptt_w32"]["min_layer_cos"]), xytext=(0.48, -0.18),
+        fontsize=8.0, color="#B84A00", fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_ORANGE, lw=1.0),
+    )
+    ax_a2.text(
+        0.01, 1.07,
+        f"Stitch-$w32$ ($w{{=}}32$, 64t lag): L0 +{fmt_num(rw_m['stitch_w32']['L0_cos'],2)} (mean +{fmt_num(rw_m['stitch_w32']['all_mean_cos'],2)})",
+        fontsize=7.6, color="#333333", ha="left", va="bottom",
+    )
     ax_a2.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    ax_a2.set_xticklabels(["L0", "25%", "50%", "75%", "L23"], fontsize=8.2)
+    ax_a2.set_xticklabels(["L0", "25%", "50%", "75%", "L23"], fontsize=8.4)
     ax_a2.set_yticks([0.0, 0.5, 1.0])
-    ax_a2.set_ylim(-0.24, 1.24)
-    ax_a2.set_xlabel("Relative Layer Depth $\\ell / (L-1)$")
-    ax_a2.set_ylabel("Cos vs. BPTT")
-    ax_a2.set_title("A2. 24L RWKV-7-1.5B Induction ($n=3$)", loc="left", fontsize=9.6, pad=5)
+    ax_a2.set_ylim(-0.26, 1.34)
+    ax_a2.set_xlabel("Relative Layer Depth $\\ell / (L-1)$", fontsize=8.8)
+    ax_a2.set_ylabel("Cos vs. BPTT", fontsize=8.8)
+    ax_a2.set_title("A2. 24L RWKV-7-1.5B Induction ($n=3$)", loc="left", fontsize=9.6, pad=6)
     ax_a2.grid(True, linestyle="--", alpha=0.25)
 
-    # --- Column 2 (B1 & B2): 48L 1.3B Live 8k Streaming PPL (Basque matched 1.5e-3 + Reset-2k; English n=6) ---
+    # Column 2 (B1): 48L 1.3B Live 8k Basque (all 5 matched 1.5e-3 arms + Reset-2048 3 arms)
     ax_b1 = fig.add_subplot(outer[0, 1])
+    d0_15_st = s_ar2["part2_1b_d0_and_w4_1p5e3"]["d0_online_1p5e3"]["held_out_n10_summary"]["overall_ppl"]
+    w4_15_st = s_ar2["part2_1b_d0_and_w4_1p5e3"]["tbptt_w4_1p5e3"]["held_out_n10_summary"]["overall_ppl"]
+    d0_15_m, d0_15_hw = float(d0_15_st["mean"]), float(d0_15_st["ci95_half"])
+    w4_15_m, w4_15_hw = float(w4_15_st["mean"]), float(w4_15_st["ci95_half"])
+
     eu_0h_15 = [r["overall_ppl"] for r in g2b_fair["part_a_basque_fair_control"]["rightlora_0hop_1p5e3"]["articles"]]
     eu_w32_15 = [r["overall_ppl"] for r in g2b_fair["part_a_basque_fair_control"]["tbptt_w32_1p5e3"]["articles"]]
     eu_st_15 = [r["overall_ppl"] for r in g2b["part2_1b"]["unreset_stitch_w32"]["held_out"]["articles"]]
@@ -1151,90 +1336,144 @@ def make_fig6(
     m_st15, hw_st15 = _t_ci95_half(eu_st_15)
 
     b1_items = [
+        ("$d{=}0$", d0_15_m, d0_15_hw, C_ORANGE, "o", "above"),
+        ("$w4$", w4_15_m, w4_15_hw, C_AMBER, "s", "below"),
         ("0-hop", m_0h15, hw_0h15, C_SKY, "o", "above"),
-        ("$w32$", m_w3215, hw_w3215, C_ORANGE, "^", "above"),
-        ("Stitch", m_st15, hw_st15, C_BLUE, "D", "below"),
-        ("0-hop\n+r2048", eu_0h_r2_m, eu_0h_r2_hw, C_SKY, "o", "above"),
-        ("$w32$\n+r2048", eu_w32_r2_m, eu_w32_r2_hw, C_ORANGE, "^", "above"),
-        ("Stitch\n+r2048", eu_st_r2_m, eu_st_r2_hw, C_BLUE, "D", "below"),
+        ("$w32$", m_w3215, hw_w3215, C_PURPLE, "^", "below"),
+        ("Stitch", m_st15, hw_st15, C_BLUE, "D", "above"),
+        ("0-hop", eu_0h_r2_m, eu_0h_r2_hw, C_SKY, "o", "above"),
+        ("$w32$", eu_w32_r2_m, eu_w32_r2_hw, C_PURPLE, "^", "above"),
+        ("Stitch", eu_st_r2_m, eu_st_r2_hw, C_BLUE, "D", "below"),
     ]
-    ax_b1.axvspan(2.5, 5.6, color="#EEF6FC", alpha=0.75, zorder=0)
-    ax_b1.axvline(2.5, color="#557799", lw=0.95, linestyle="--", zorder=1)
+    ax_b1.axvspan(4.5, 7.6, color="#EEF6FC", alpha=0.75, zorder=0)
+    ax_b1.axvline(4.5, color="#557799", lw=0.95, linestyle="--", zorder=1)
     for idx_i, (lbl, m_v, hw_v, col, mk, pmode) in enumerate(b1_items):
         is_st = "Stitch" in lbl
         ax_b1.errorbar(
             [idx_i], [m_v], yerr=[[hw_v], [hw_v]], fmt=mk, color=col,
-            markersize=6.2 if is_st else 5.2, capsize=2.5, elinewidth=1.35 if is_st else 1.05,
+            markersize=6.0 if is_st else 5.0, capsize=2.3, elinewidth=1.3 if is_st else 1.0,
             markeredgecolor="white", markeredgewidth=0.55, zorder=4,
         )
-        y_t = m_v + hw_v + 0.35 if pmode == "above" else m_v - hw_v - 0.42
+        y_t = m_v + hw_v + 0.45 if pmode == "above" else m_v - hw_v - 0.50
         va_t = "bottom" if pmode == "above" else "top"
-        ax_b1.text(idx_i, y_t, fmt_num(m_v, 2), ha="center", va=va_t, fontsize=7.3,
+        ax_b1.text(idx_i, y_t, fmt_num(m_v, 2), ha="center", va=va_t, fontsize=7.6,
                    fontweight="bold" if is_st else "normal", color=C_BLUE if is_st else C_DARK)
-    ax_b1.text(1.0, 32.3, "Un-reset (1.5e-3)", ha="center", fontsize=7.4, color="#444444", fontweight="bold")
-    ax_b1.text(4.0, 32.3, "Reset-2048 (5e-4)", ha="center", fontsize=7.4, color="#004C77", fontweight="bold")
+    ax_b1.text(2.0, 37.3, "Un-reset (1.5e-3)", ha="center", va="center",
+               fontsize=7.9, color="#444444", fontweight="bold")
+    ax_b1.text(6.0, 37.3, "Reset-2k (5e-4)", ha="center", va="center",
+               fontsize=7.9, color="#004C77", fontweight="bold")
+    st130_5 = g2b["part1_130m_unreset"]["stitch_w32"]["held_out"]["mean_overall_ppl"]
+    st130_1 = s_ar2["part1_130m_stitch_w32_1e3"]["mean_overall_ppl"]
+    ax_b1.text(0.02, 0.02,
+               f"130M Stitch (5e-4: {fmt_num(st130_5,2)}, 1e-3: {fmt_num(st130_1,2)}) in Tab. 8",
+               transform=ax_b1.transAxes, ha="left", va="bottom", fontsize=7.4, color="#444444",
+               bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="#D0D7DE", lw=0.6, alpha=0.97),
+               zorder=6)
     ax_b1.set_xticks(range(len(b1_items)))
-    ax_b1.set_xticklabels([x[0] for x in b1_items], fontsize=7.2)
-    ax_b1.set_xlim(-0.55, 5.55)
-    ax_b1.set_ylim(22.4, 33.5)
-    ax_b1.set_yticks([24, 26, 28, 30, 32])
-    ax_b1.set_ylabel("Basque 8k PPL ($\\downarrow$)")
-    ax_b1.set_title("B1. 1.3B Basque 8k ($n=10$, 95% CI)", loc="left", fontsize=9.6, pad=5)
+    ax_b1.set_xticklabels([x[0] for x in b1_items], fontsize=7.8)
+    ax_b1.set_xlim(-0.62, len(b1_items) - 0.38)
+    ax_b1.set_ylim(20.8, 39.2)
+    ax_b1.set_yticks([24, 28, 32, 36])
+    ax_b1.set_ylabel("Basque 8k PPL ($\\downarrow$)", fontsize=8.8)
+    ax_b1.set_title("B1. 1.3B Basque 8k ($n=10$, 95% CI)", loc="left", fontsize=9.6, pad=10)
     ax_b1.grid(True, axis="y", linestyle="--", alpha=0.25)
 
+    # Column 2 (B2): 1.3B English 8k (n=6 means + 95% CIs, uniform 4-way Holm, dynamic Frz 188.1)
     ax_b2 = fig.add_subplot(outer[1, 1])
     en_arms = s_en_ckpt["part2_english_technical_streaming"]["held_out_evaluation"]["arms"]
-    en_st_docs = g2b_fair["part_b_english_8k"]["docs"]
-    en_st_ov_m, _ = _t_ci95_half([r["overall_ppl"] for r in en_st_docs])
-    en_st_q4_m, _ = _t_ci95_half([r["q4_ppl"] for r in en_st_docs])
+    en_st_blk = g2b_fair["part_b_english_8k"]
+    en_st_docs = en_st_blk["docs"]
+    en_st_ov_m, en_st_ov_hw = _t_ci95_half([r["overall_ppl"] for r in en_st_docs])
+    en_st_q4_m, en_st_q4_hw = _t_ci95_half([r["q4_ppl"] for r in en_st_docs])
 
-    en_0h_ov_m = en_arms["rightlora_xi"]["overall_ppl"]["mean"]
-    en_w32_ov_m = en_arms["tbptt_w32"]["overall_ppl"]["mean"]
-    en_0h_q4_m = en_arms["rightlora_xi"]["q4_ppl"]["mean"]
-    en_w32_q4_m = en_arms["tbptt_w32"]["q4_ppl"]["mean"]
+    en_0h_ov_m = float(en_arms["rightlora_xi"]["overall_ppl"]["mean"])
+    en_0h_ov_hw = float(en_arms["rightlora_xi"]["overall_ppl"]["ci95_half"])
+    en_w32_ov_m = float(en_arms["tbptt_w32"]["overall_ppl"]["mean"])
+    en_w32_ov_hw = float(en_arms["tbptt_w32"]["overall_ppl"]["ci95_half"])
+    en_0h_q4_m = float(en_arms["rightlora_xi"]["q4_ppl"]["mean"])
+    en_0h_q4_hw = float(en_arms["rightlora_xi"]["q4_ppl"]["ci95_half"])
+    en_w32_q4_m = float(en_arms["tbptt_w32"]["q4_ppl"]["mean"])
+    en_w32_q4_hw = float(en_arms["tbptt_w32"]["q4_ppl"]["ci95_half"])
+
+    # Compute uniform 4-way English Holm dynamically ({frozen, 0hop, w32, frozen_reset2048})
+    en_frz_r2 = s_r2["control_b_periodic_state_reset_2048"]["part_b_1b_english_n6_frozen_reset2048"]["summary"]
+    st_ov_nll = np.array([d["overall_nll"] for d in en_st_docs], dtype=np.float64)
+    st_q4_nll = np.array([d["q4_nll"] for d in en_st_docs], dtype=np.float64)
+    p_fr_r2_ov = float(scipy_stats.ttest_rel(st_ov_nll, np.array(en_frz_r2["overall_nll"]["raw"], dtype=np.float64)).pvalue)
+    p_fr_r2_q4 = float(scipy_stats.ttest_rel(st_q4_nll, np.array(en_frz_r2["q4_nll"]["raw"], dtype=np.float64)).pvalue)
+    holm4_ov = _holm_adjust({
+        "frz": en_st_blk["vs_locked_frozen"]["overall_nll"]["p_t"],
+        "0hop": en_st_blk["vs_locked_0hop"]["overall_nll"]["p_t"],
+        "w32": en_st_blk["vs_locked_tbptt_w32"]["overall_nll"]["p_t"],
+        "frz_r2": p_fr_r2_ov,
+    })
+    holm4_q4 = _holm_adjust({
+        "frz": en_st_blk["vs_locked_frozen"]["q4_nll"]["p_t"],
+        "0hop": en_st_blk["vs_locked_0hop"]["q4_nll"]["p_t"],
+        "w32": en_st_blk["vs_locked_tbptt_w32"]["q4_nll"]["p_t"],
+        "frz_r2": p_fr_r2_q4,
+    })
 
     xb2 = np.array([0.0, 1.0])
     wb2 = 0.25
-    ax_b2.bar(xb2 - wb2, [en_0h_ov_m, en_0h_q4_m], width=wb2 * 0.90, color=C_SKY, edgecolor="white", label="0-hop ($\\Xi_t$)")
-    ax_b2.bar(xb2, [en_w32_ov_m, en_w32_q4_m], width=wb2 * 0.90, color=C_ORANGE, edgecolor="white", label="TBPTT-$w32$")
-    ax_b2.bar(xb2 + wb2, [en_st_ov_m, en_st_q4_m], width=wb2 * 0.90, color=C_BLUE, edgecolor="white", label="Stitch-$w32$")
+    ax_b2.bar(xb2 - wb2, [en_0h_ov_m, en_0h_q4_m], yerr=[en_0h_ov_hw, en_0h_q4_hw],
+              width=wb2 * 0.88, color=C_SKY, edgecolor="white", capsize=2.5,
+              error_kw=dict(lw=0.95, ecolor="#222222"), label="0-hop (2e-3)")
+    ax_b2.bar(xb2, [en_w32_ov_m, en_w32_q4_m], yerr=[en_w32_ov_hw, en_w32_q4_hw],
+              width=wb2 * 0.88, color=C_ORANGE, edgecolor="white", capsize=2.5,
+              error_kw=dict(lw=0.95, ecolor="#222222"), label="$w32$ (1e-3)")
+    ax_b2.bar(xb2 + wb2, [en_st_ov_m, en_st_q4_m], yerr=[en_st_ov_hw, en_st_q4_hw],
+              width=wb2 * 0.88, color=C_BLUE, edgecolor="white", capsize=2.5,
+              error_kw=dict(lw=0.95, ecolor="#222222"), label="Stitch (1e-3)")
     bar_labels = [
-        (0.0 - wb2, en_0h_ov_m, False), (0.0, en_w32_ov_m, False), (0.0 + wb2, en_st_ov_m, True),
-        (1.0 - wb2, en_0h_q4_m, False), (1.0, en_w32_q4_m, False), (1.0 + wb2, en_st_q4_m, True),
+        (0.0 - wb2, en_0h_ov_m, en_0h_ov_hw, False),
+        (0.0,       en_w32_ov_m, en_w32_ov_hw, False),
+        (0.0 + wb2, en_st_ov_m, en_st_ov_hw, True),
+        (1.0 - wb2, en_0h_q4_m, en_0h_q4_hw, False),
+        (1.0,       en_w32_q4_m, en_w32_q4_hw, False),
+        (1.0 + wb2, en_st_q4_m, en_st_q4_hw, True),
     ]
-    for bx, bv, is_b in bar_labels:
-        ax_b2.text(bx, bv + 0.18, fmt_num(bv, 2), ha="center", va="bottom", fontsize=7.4,
+    for bx, bv, bhw, is_b in bar_labels:
+        ax_b2.text(bx, bv + bhw + 0.28, fmt_num(bv, 2), ha="center", va="bottom", fontsize=7.8,
                    fontweight="bold" if is_b else "normal", color=C_BLUE if is_b else C_DARK)
-    ax_b2.text(0.0, 11.95, "5/6 vs $w32$\n(n.s., $p_{\\mathrm{Holm}}{=}0.060$)", ha="center", va="bottom",
-               fontsize=6.7, color="#333333", linespacing=1.15)
-    ax_b2.text(1.0, 11.20, "6/6 vs $w32$ ($p_{\\mathrm{Holm}}{=}0.0095$)\n4/6 vs 0-hop (n.s.)", ha="center", va="bottom",
-               fontsize=6.6, color="#004C77", fontweight="bold", linespacing=1.15)
+    ax_b2.text(0.0, 16.50, f"5/6 vs $w32$\n(n.s., $p_{{\\mathrm{{Holm}}}}{{=}}{fmt_num(holm4_ov['w32'],4)}$)",
+               ha="center", va="bottom", fontsize=7.6, color="#333333", linespacing=1.15)
+    ax_b2.text(1.0, 16.50, f"6/6 vs $w32$ ($p_{{\\mathrm{{Holm}}}}{{=}}{fmt_num(holm4_q4['w32'],4)}$)\n4/6 vs 0-hop (n.s.)",
+               ha="center", va="bottom", fontsize=7.6, color="#004C77", fontweight="bold", linespacing=1.15)
+    frz_ov_s = fmt_num(en_arms["frozen"]["overall_ppl"]["mean"], 1)
+    frz_q4_s = fmt_num(en_arms["frozen"]["q4_ppl"]["mean"], 1)
     ax_b2.set_xticks(xb2)
-    ax_b2.set_xticklabels(["Overall PPL\n(Frz: 34.2)", "Q4 PPL\n(Frz: 188.2)"], fontsize=8.2)
-    ax_b2.set_ylim(0.0, 17.5)
-    ax_b2.set_yticks([0, 4, 8, 12, 16])
-    ax_b2.set_xlabel("English Technical / Code Metric")
-    ax_b2.set_ylabel("English 8k PPL ($\\downarrow$)")
-    ax_b2.set_title("B2. 1.3B English 8k ($n=6$, 3.18 GiB)", loc="left", fontsize=9.6, pad=5)
+    ax_b2.set_xticklabels([f"Overall PPL\n(Frz: {frz_ov_s})", f"Q4 PPL\n(Frz: {frz_q4_s})"], fontsize=8.4)
+    ax_b2.set_ylim(0.0, 23.8)
+    ax_b2.set_yticks([0, 5, 10, 15, 20])
+    ax_b2.set_xlabel("English Tech / Code (paired tests; 95% CIs)", fontsize=8.5)
+    ax_b2.set_ylabel("English 8k PPL ($\\downarrow$)", fontsize=8.8)
+    ax_b2.set_title("B2. 1.3B English 8k (Stitch 3.18 GiB, $n=6$ means)", loc="left", fontsize=9.2, pad=6)
     ax_b2.grid(True, axis="y", linestyle="--", alpha=0.25)
-    ax_b2.legend(loc="upper center", ncol=3, fontsize=6.9, frameon=True, framealpha=0.95,
+    ax_b2.legend(loc="upper center", ncol=3, fontsize=7.8, frameon=True, framealpha=0.95,
                  borderpad=0.20, columnspacing=0.45, handlelength=1.10, handletextpad=0.25)
 
     save_fig(fig, "fig6_stitch")
 
 
-def make_fig7_64k(g3: Dict[str, Any]) -> None:
+def make_fig7_64k(g3: Dict[str, Any], g32: Dict[str, Any]) -> None:
     """Emit standalone Appendix C fig7_64k_exploratory.{pdf,png} (n=2 disjoint 65,536-tok streams)."""
-    fig = plt.figure(figsize=(8.2, 3.35))
+    fig = plt.figure(figsize=(8.2, 4.05))
     outer = GridSpec(1, 2, wspace=0.28)
 
     arm_style_64k = [
-        ("frozen_64k", "Frozen", C_GREY, "X", 58),
-        ("rightlora_0hop_5e4_64k", "0-hop", C_SKY, "o", 48),
-        ("tbptt_w32_5e4_64k", "TBPTT-$w32$", C_ORANGE, "^", 50),
-        ("stitch_w32_5e4_64k", "Stitch-$w32$", C_TEAL, "s", 50),
-        ("stitch_fisher_orth_1p5e3_64k", "Stitch+DF\n(1.5e-3, 3$\\times$ LR)", C_BLUE, "D", 64),
+        ("frozen_64k", "Frozen", C_GREY, "X", 60, True),
+        ("rightlora_0hop_5e4_64k", "0-hop", C_SKY, "o", 56, False),
+        ("tbptt_w32_5e4_64k", "TBPTT-$w32$", C_ORANGE, "^", 56, True),
+        ("stitch_w32_5e4_64k", "Stitch-$w32$", C_TEAL, "s", 54, True),
+        ("stitch_fisher_orth_1p5e3_64k", "Stitch+DF\n(1.5e-3, 3$\\times$ LR)", C_BLUE, "D", 66, True),
     ]
+
+    a32 = g32["arms"]
+    st32_e2k = a32["stitch_w32_1p5e3_ckpt16k"]["post_reset_eval"]["early_stream_2k"]["ppl"]
+    st32_wt2 = a32["stitch_w32_1p5e3_ckpt16k"]["post_reset_eval"]["wikitext2_4k"]["ppl"]
+    df32_e2k = a32["stitch_fisher_orth_1p5e3"]["post_reset_eval"]["early_stream_2k"]["ppl"]
+    df32_wt2 = a32["stitch_fisher_orth_1p5e3"]["post_reset_eval"]["wikitext2_4k"]["ppl"]
 
     def plot_exploratory_64k(
         ax: plt.Axes,
@@ -1242,62 +1481,91 @@ def make_fig7_64k(g3: Dict[str, Any]) -> None:
         title_s: str,
         y_lim: Tuple[float, float],
         y_ticks: List[float],
-        offsets: Dict[str, Tuple[float, float, str]],
+        offsets: Dict[str, Tuple[float, float, str, bool]],
     ) -> None:
         frz_wt2 = arms_d["frozen_64k"]["post_reset_eval"]["wikitext2_4k"]["ppl"]
         ax.axvspan(9.45, frz_wt2, color="#EAF7F0", alpha=0.70, zorder=0)
         ax.axvline(frz_wt2, color="#2D7A4D", lw=1.05, linestyle="--", zorder=1)
-        for ak, lbl, col, mk, sz in arm_style_64k:
+        for ak, lbl, col, mk, sz, filled in arm_style_64k:
             pr = arms_d[ak]["post_reset_eval"]
             wx = pr["wikitext2_4k"]["ppl"]
             ey = pr["early_stream_2k"]["ppl"]
-            ax.scatter([wx], [ey], color=col, marker=mk, s=sz, edgecolor="white", linewidth=0.7, zorder=5)
-            dx, dy, ha_s = offsets[ak]
+            fc = col if filled else "white"
+            ec = "white" if filled else col
+            lw_mk = 0.7 if filled else 1.6
+            ax.scatter([wx], [ey], facecolor=fc, edgecolor=ec, marker=mk, s=sz,
+                       linewidth=lw_mk, zorder=6 if not filled else 5)
+            dx, dy, ha_s, use_arr = offsets[ak]
             if "fisher" in ak:
                 ax.annotate(
                     lbl, xy=(wx, ey), xytext=(wx + dx, ey + dy),
-                    ha=ha_s, va="center", fontsize=7.3, fontweight="bold", color=C_BLUE,
-                    linespacing=1.12,
-                    bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#9CC4E4", lw=0.65, alpha=0.95),
-                    arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=0.95, shrinkA=2, shrinkB=4),
+                    ha=ha_s, va="center", fontsize=8.0, fontweight="bold", color=C_BLUE,
+                    linespacing=1.14,
+                    bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#9CC4E4", lw=0.7, alpha=0.95),
+                    arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.0, shrinkA=2, shrinkB=4),
+                )
+            elif use_arr:
+                ax.annotate(
+                    lbl, xy=(wx, ey), xytext=(wx + dx, ey + dy),
+                    ha=ha_s, va="center", fontsize=8.0, color=C_DARK,
+                    arrowprops=dict(arrowstyle="->", color=col, lw=0.9, shrinkA=1, shrinkB=4),
                 )
             else:
-                ax.text(wx + dx, ey + dy, lbl, ha=ha_s, va="center", fontsize=7.5, color=C_DARK)
-        ax.text(9.67, y_lim[1] - 0.06 * (y_lim[1] - y_lim[0]), "$\\leq$ Frozen\nWT2 (4k)", ha="center", va="top",
-                fontsize=7.2, color="#1F623A", fontweight="bold")
-        ax.set_xlim(9.45, 11.15)
+                ax.text(wx + dx, ey + dy, lbl, ha=ha_s, va="center", fontsize=8.0, color=C_DARK)
+        ax.text(9.67, y_lim[1] - 0.05 * (y_lim[1] - y_lim[0]), "$\\leq$ Frozen\nWT2 (4k)", ha="center", va="top",
+                fontsize=7.9, color="#1F623A", fontweight="bold")
+        ax.set_xlim(9.45, 11.18)
         ax.set_xticks([9.5, 10.0, 10.5, 11.0])
         ax.set_ylim(*y_lim)
         ax.set_yticks(y_ticks)
-        ax.set_xlabel("WikiText-2 4k PPL ($\\downarrow$)")
-        ax.set_ylabel("Post-Reset Early-2k PPL ($\\downarrow$)")
-        ax.set_title(title_s, loc="left", fontsize=9.6, pad=5)
+        ax.set_xlabel("WikiText-2 4k PPL ($\\downarrow$)", fontsize=8.8)
+        ax.set_ylabel("Post-Reset Early-2k PPL ($\\downarrow$)", fontsize=8.8)
+        ax.set_title(title_s, loc="left", fontsize=9.2, pad=5)
         ax.grid(True, linestyle="--", alpha=0.25)
+
+    st_s1 = g3["arms"]["stitch_w32_5e4_64k"]["overall_ppl"]
+    st_s2 = g3["stream2_disjoint"]["arms"]["stitch_w32_5e4_64k"]["overall_ppl"]
 
     ax_c1 = fig.add_subplot(outer[0, 0])
     plot_exploratory_64k(
-        ax_c1, g3["arms"], "A. 64k Stream 1 (ungated arms at 5e-4)", (2.58, 3.92), [2.8, 3.2, 3.6],
+        ax_c1, g3["arms"],
+        f"A. Stream 1 (5e-4; Stitch leads Stream PPL: {fmt_num(st_s1,2)})",
+        (2.58, 3.92), [2.8, 3.2, 3.6],
         offsets={
-            "frozen_64k": (0.05, 0.02, "left"),
-            "rightlora_0hop_5e4_64k": (-0.05, 0.11, "right"),
-            "tbptt_w32_5e4_64k": (-0.05, -0.05, "right"),
-            "stitch_w32_5e4_64k": (-0.05, -0.10, "right"),
-            "stitch_fisher_orth_1p5e3_64k": (0.14, 0.34, "left"),
+            "frozen_64k": (0.06, 0.01, "left", False),
+            "rightlora_0hop_5e4_64k": (-0.18, 0.25, "right", True),
+            "tbptt_w32_5e4_64k": (-0.22, -0.02, "right", True),
+            "stitch_w32_5e4_64k": (-0.06, -0.14, "right", False),
+            "stitch_fisher_orth_1p5e3_64k": (0.14, 0.34, "left", True),
         },
     )
 
     ax_c2 = fig.add_subplot(outer[0, 1])
     plot_exploratory_64k(
-        ax_c2, g3["stream2_disjoint"]["arms"], "B. 64k Stream 2 (ungated arms at 5e-4)", (4.45, 7.95), [5.0, 6.0, 7.0],
+        ax_c2, g3["stream2_disjoint"]["arms"],
+        f"B. Stream 2 (5e-4; Stitch leads Stream PPL: {fmt_num(st_s2,2)})",
+        (4.35, 7.95), [5.0, 6.0, 7.0],
         offsets={
-            "frozen_64k": (0.05, 0.04, "left"),
-            "rightlora_0hop_5e4_64k": (-0.06, 0.30, "right"),
-            "tbptt_w32_5e4_64k": (0.04, 0.26, "left"),
-            "stitch_w32_5e4_64k": (0.05, -0.18, "left"),
-            "stitch_fisher_orth_1p5e3_64k": (0.27, 1.18, "left"),
+            "frozen_64k": (0.06, 0.04, "left", False),
+            "rightlora_0hop_5e4_64k": (-0.10, 0.42, "right", True),
+            "tbptt_w32_5e4_64k": (0.08, 0.32, "left", True),
+            "stitch_w32_5e4_64k": (0.06, -0.22, "left", False),
+            "stitch_fisher_orth_1p5e3_64k": (0.24, 1.15, "left", True),
         },
     )
+    ax_c2.text(
+        0.02, 0.03,
+        f"32k matched 1.5e-3: Stitch {fmt_num(st32_e2k,2)} E2k / {fmt_num(st32_wt2,2)} WT2\n"
+        f"vs. +DF {fmt_num(df32_e2k,2)} / {fmt_num(df32_wt2,2)} (retention-vs.-WT2 trade-off)",
+        transform=ax_c2.transAxes, ha="left", va="bottom", fontsize=7.4, color="#333333",
+        bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#CCCCCC", lw=0.65, alpha=0.97),
+        zorder=7,
+    )
 
+    fig.suptitle(
+        "Exploratory 64k Stress Test ($n=2$ total, no inference; WT2-cal. DF, 0\u201310% needle EM)",
+        fontsize=9.8, fontweight="bold", y=1.01, color=C_DARK,
+    )
     save_fig(fig, "fig7_64k_exploratory")
 
 
@@ -2620,6 +2888,16 @@ def make_tab_stitch_and_64k(
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(
+        description="Deterministic Figure & LaTeX Table Generator for RightLoRA (paper_v8)."
+    )
+    ap.add_argument(
+        "--figures-only",
+        action="store_true",
+        help="Regenerate ONLY paper_v8/figures/fig1..fig7.{pdf,png} and never write paper_v8/tables/*.tex.",
+    )
+    args = ap.parse_args()
+
     proto = load_json(CFG_DIR / "protocol_rightlora.json")
     s1 = load_json(RES_DIR / "v7_suite1_exactness_and_speed.json")
     s2 = load_json(RES_DIR / "v7_suite2_streaming_benchmarks.json")
@@ -2636,18 +2914,25 @@ def main() -> None:
     s_en_ckpt = load_json(RES_DIR / "v7_gpu_1b_en_and_ckpt.json")
     s_r2 = load_json(RES_DIR / "v7_r2_controls.json")
     s_r3 = load_json(RES_DIR / "v7_r3_w32_baselines.json")
+    s_m5 = load_json(RES_DIR / "v8_130m_w32_matched5e4_control.json")
+    s_ar2 = load_json(RES_DIR / "v8_audit_r2_controls.json")
     g2a = load_json(RES_DIR / "p3_gate2a_exact_paper2_induction.json")
     g2b = load_json(RES_DIR / "p3_gate2b_basque8k_stitch_gpu.json")
     g2b_fair = load_json(RES_DIR / "p3_gate2b_fair_controls_and_en8k.json")
+    g32 = load_json(RES_DIR / "p3_shota_gate2_32k.json")
     g3 = load_json(RES_DIR / "p3_shota_gate3_64k.json")
 
-    make_fig1(s1, s3)
+    make_fig1(s3)
     make_fig2(s2)
     make_fig3(s2)
     make_fig4(s3)
-    make_fig5(s1b, s_ood, s_gpu_chunk, s_gpu_1b, s_en_ckpt, s_r2, s_r3)
-    make_fig6(g2a, g2b, g2b_fair, s_en_ckpt, s_r2, s_r3)
-    make_fig7_64k(g3)
+    make_fig5(s1b, s_ood, s_gpu_chunk, s_gpu_1b, s_en_ckpt, s_r2, s_r3, s_m5)
+    make_fig6(g2a, g2b, g2b_fair, s_en_ckpt, s_r2, s_r3, s_ar2)
+    make_fig7_64k(g3, g32)
+
+    if args.figures_only:
+        print("Generated 7 PDF/PNG figures cleanly into paper_v8/figures/ (--figures-only; tables untouched).")
+        return
 
     make_tab_prior_art()
     make_tab_suite1(s1, r1_ctrl)

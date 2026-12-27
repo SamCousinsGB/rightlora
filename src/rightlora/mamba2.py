@@ -1,15 +1,15 @@
-"""High-level online streaming adaptation wrapper for pretrained HuggingFace Mamba-2 models.
+"""Online streaming adaptation wrapper for pretrained HuggingFace Mamba-2 models.
 
-Works on CPU (fp32) and CUDA/ROCm GPU (bf16 backbone weights + fp32 states/adapters)
-using either exact 0-hop RightLoRA or boundary-stitched RightLoRA-Stitch-w (default)
-in constant O(1) memory with respect to stream length.
+Runs on CPU (fp32) and CUDA/ROCm GPU (bf16 base weights, fp32 states/adapters)
+with flat memory in stream length T. Uses chunk-boundary stitching by default
+(set stitch=False for pure 0-hop mode).
 
 Example:
     from rightlora.mamba2 import RightLoRAMamba2
 
     lm = RightLoRAMamba2.from_pretrained("state-spaces/mamba2-130m", rank=8)
-    stats = lm.adapt_text(open("README.md").read(), lr=5e-4, reset_every=2048, stitch=True)
-    print(lm.generate("RightLoRA computes", max_new_tokens=48))
+    lm.adapt_directory("./my_project", lr=5e-4, reset_every=2048)
+    print(lm.generate("def ", max_new_tokens=48))
     lm.save_adapter("adapter.pt")
 """
 
@@ -28,6 +28,83 @@ import torch.nn.functional as F
 from .adapters import RightActionValueLoRA
 
 _TRIL_CACHE: Dict[Tuple[int, str], Tuple[torch.Tensor, torch.Tensor]] = {}
+
+DEFAULT_TEXT_EXTENSIONS: Tuple[str, ...] = (
+    ".py",
+    ".md",
+    ".txt",
+    ".rst",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".rs",
+    ".js",
+    ".ts",
+    ".go",
+    ".java",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+)
+
+DEFAULT_IGNORE_DIRS: Tuple[str, ...] = (
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    "build",
+    "dist",
+    "target",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+)
+
+
+def collect_directory_text(
+    directory: Union[str, Path],
+    *,
+    extensions: Sequence[str] = DEFAULT_TEXT_EXTENSIONS,
+    ignore_dirs: Sequence[str] = DEFAULT_IGNORE_DIRS,
+    max_file_bytes: int = 256_000,
+) -> Tuple[str, List[Path]]:
+    """Read text and code files from a directory into one deterministic stream."""
+    root = Path(directory)
+    if not root.is_dir():
+        raise NotADirectoryError(f"Directory not found: {root}")
+    ext_set = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in extensions}
+    ignored = set(ignore_dirs)
+
+    files: List[Path] = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel_parts = p.relative_to(root).parts[:-1]
+        if any(part in ignored for part in rel_parts):
+            continue
+        if ext_set and p.suffix.lower() not in ext_set:
+            continue
+        try:
+            if p.stat().st_size == 0 or p.stat().st_size > max_file_bytes:
+                continue
+        except OSError:
+            continue
+        files.append(p)
+
+    if not files:
+        raise ValueError(f"No matching text files found under {root}")
+
+    chunks: List[str] = []
+    for p in files:
+        rel = p.relative_to(root).as_posix()
+        body = p.read_text(encoding="utf-8", errors="replace")
+        chunks.append(f"# File: {rel}\n{body}\n")
+    return "\n".join(chunks), files
 
 
 def _get_tril_masks(C: int, device: torch.device) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -735,6 +812,31 @@ class RightLoRAMamba2:
             )
         return stats
 
+    def adapt_file(self, path: Union[str, Path], **kwargs: Any) -> Dict[str, Any]:
+        """Adapt online on a single UTF-8 text or code file."""
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+        return self.adapt_text(text, **kwargs)
+
+    def adapt_directory(
+        self,
+        directory: Union[str, Path],
+        *,
+        extensions: Sequence[str] = DEFAULT_TEXT_EXTENSIONS,
+        ignore_dirs: Sequence[str] = DEFAULT_IGNORE_DIRS,
+        max_file_bytes: int = 256_000,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """Adapt online across all matching text/code files in a directory."""
+        text, files = collect_directory_text(
+            directory,
+            extensions=extensions,
+            ignore_dirs=ignore_dirs,
+            max_file_bytes=max_file_bytes,
+        )
+        stats = self.adapt_text(text, **kwargs)
+        stats["files"] = len(files)
+        return stats
+
     @torch.no_grad()
     def generate(
         self,
@@ -766,25 +868,44 @@ class RightLoRAMamba2:
         return prompt + self.tokenizer.decode(out_ids)
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description="Stream-adapt a pretrained Mamba-2 checkpoint with RightLoRA.")
-    p.add_argument("--model", default="state-spaces/mamba2-130m", help="HuggingFace model ID (e.g. state-spaces/mamba2-130m or 1.3b)")
+def _build_cli_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Adapt a pretrained Mamba-2 model online on a file or directory.")
+    p.add_argument("--model", default="state-spaces/mamba2-130m", help="HuggingFace model ID (e.g. state-spaces/mamba2-130m or state-spaces/mamba2-1.3b)")
     p.add_argument("--local-dir", default=None, help="Optional local folder containing pytorch_model.bin")
     p.add_argument("--tokenizer", default=None, help="Optional path to tokenizer.json")
-    p.add_argument("--file", required=True, help="Text or source-code file to adapt on")
+    p.add_argument("--file", default=None, help="Single text or source file to adapt on")
+    p.add_argument("--dir", dest="directory", default=None, help="Directory of text/code files to adapt on")
+    p.add_argument("--ext", default=None, help="Comma-separated extensions for --dir (default: common code/text files)")
+    p.add_argument("--load", default=None, help="Load an existing RightLoRA .pt adapter before adapting or generating")
     p.add_argument("--rank", type=int, default=8)
     p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--chunk-size", type=int, default=32)
     p.add_argument("--reset-every", type=int, default=2048, help="Periodic state reset interval (0 disables)")
-    p.add_argument("--no-stitch", action="store_true", help="Disable RightLoRA-Stitch-w and run pure 0-hop RightLoRA")
+    p.add_argument("--no-stitch", action="store_true", help="Disable chunk-boundary stitching and run pure 0-hop mode")
     p.add_argument("--max-tokens", type=int, default=None)
-    p.add_argument("--compare-frozen", action="store_true", help="Also evaluate frozen baseline PPL")
+    p.add_argument("--compare-frozen", action="store_true", help="Compare frozen vs adapted PPL (and generation if --prompt is set)")
     p.add_argument("--save", default=None, help="Save adapted RightLoRA weights to this .pt file")
-    p.add_argument("--prompt", default=None, help="Optional generation prompt after adaptation")
+    p.add_argument("--prompt", default=None, help="Optional generation prompt")
     p.add_argument("--max-new-tokens", type=int, default=48)
-    args = p.parse_args()
+    return p
 
-    text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+
+def main(argv: Optional[Sequence[str]] = None) -> None:
+    p = _build_cli_parser()
+    args = p.parse_args(argv)
+    if not args.file and not args.directory and not args.load:
+        p.error("Provide --file, --dir, or --load.")
+    if args.file and args.directory:
+        p.error("Pass either --file or --dir, not both.")
+
+    text: Optional[str] = None
+    if args.file:
+        text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+    elif args.directory:
+        exts = [e.strip() for e in args.ext.split(",") if e.strip()] if args.ext else DEFAULT_TEXT_EXTENSIONS
+        text, matched = collect_directory_text(args.directory, extensions=exts)
+        print(f"Collected {len(matched)} files from {args.directory}")
+
     reset_ev = args.reset_every if args.reset_every > 0 else None
     print(f"Loading {args.model} (rank={args.rank})...")
     lm = RightLoRAMamba2.from_pretrained(
@@ -795,22 +916,30 @@ def main() -> None:
         f"on {lm.device} ({lm.weight_dtype})"
     )
 
-    if args.compare_frozen:
-        frz = lm.eval_text(text, chunk_size=args.chunk_size, reset_every=reset_ev, use_adapter=False, max_tokens=args.max_tokens)
-        print(f"[Frozen]    {frz['tokens']} toks | PPL {frz['ppl']:.2f} | {frz['tok_per_s']:.1f} tok/s")
+    if args.load:
+        lm.load_adapter(args.load)
+        print(f"Loaded adapter from {args.load}")
 
-    lm.adapt_text(
-        text,
-        lr=args.lr,
-        chunk_size=args.chunk_size,
-        reset_every=reset_ev,
-        stitch=not args.no_stitch,
-        max_tokens=args.max_tokens,
-    )
+    if text is not None:
+        if args.compare_frozen:
+            frz = lm.eval_text(text, chunk_size=args.chunk_size, reset_every=reset_ev, use_adapter=False, max_tokens=args.max_tokens)
+            print(f"[Frozen]    {frz['tokens']} toks | PPL {frz['ppl']:.2f} | {frz['tok_per_s']:.1f} tok/s")
+
+        lm.adapt_text(
+            text,
+            lr=args.lr,
+            chunk_size=args.chunk_size,
+            reset_every=reset_ev,
+            stitch=not args.no_stitch,
+            max_tokens=args.max_tokens,
+        )
     if args.save:
         out = lm.save_adapter(args.save)
         print(f"Saved adapter to {out} ({out.stat().st_size / (1024 ** 2):.2f} MiB)")
     if args.prompt:
+        if args.compare_frozen:
+            print("\n--- Frozen Generation ---")
+            print(lm.generate(args.prompt, max_new_tokens=args.max_new_tokens, use_adapter=False))
         print("\n--- Adapted Generation ---")
         print(lm.generate(args.prompt, max_new_tokens=args.max_new_tokens, use_adapter=True))
 

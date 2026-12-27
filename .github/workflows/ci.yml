@@ -22,11 +22,13 @@ jobs:
       - name: Build C++17 AVX2 kernel
         run: |
           g++ -O3 -mavx2 -mfma -shared -fPIC -std=c++17 csrc/rightlora_avx2_kernel.cpp -o csrc/rightlora_avx2_kernel.so
-      - name: Run exactness tests & SHA-256 lock check
+      - name: Run tests & SHA-256 lock check
         run: |
           python tests/test_rightlora_exactness.py
           python tests/test_stitch_mamba2.py
+          python tests/test_mamba2_cli_and_dir.py
           python scripts/p3_unit_checks.py
-      - name: Run quickstart demo
+      - name: Run offline examples
         run: |
           python examples/quickstart.py
+          python examples/custom_layer.py

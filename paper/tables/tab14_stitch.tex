@@ -1,0 +1,42 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.89}\setlength{\tabcolsep}{3.5pt}
+\caption{RightLoRA-Stitch-$w$ induction alignment and live 8k streaming (AMD RX 7900 XTX). Top ($n=3$ seeds 51001--51003, 64-tok distractor): Early-L (25\%) is the mean cosine over the earliest quarter of layers, and NormR is mean per-layer $\|\hat{g}^{(\ell)}\|_2 / \|g^{(\ell),\mathrm{BPTT}}\|_2$. Minor 0-hop baseline shifts vs.\ Section~\ref{sec:test3a} reflect $n=3$ GPU fp32 (130M) and GPU bf16/fp32 (RWKV-7) vs.\ CPU fp32 ($n=5$ at 130M). \texttt{Stitch-}$w$ lifts alignment across all three models while L0 plateaus at $+0.4531 / +0.2527$ where lag $\Delta_{\mathrm{upper}} \ge w$ (Proposition~\ref{prop:stitch_w}). Bottom (8k streaming, flat VRAM $T=128\to 8{,}192$: $3{,}257.19\to 3{,}259.80$ MiB): Section~\ref{sec:test3b2}--\ref{sec:english_1b} baselines (130M $93.52$ 0-hop, $92.48$ matched $5\times 10^{-4}$ $w32$, $89.18$ dev-tuned $10^{-3}$ $w32$; 1.3B 2.0e-3 $28.88 / 28.47$; Reset-2048 $25.92 / 26.23$; English $10.55 / 9.89$) are in Table~\ref{tab:ood8k_results}. Basque $p_{\text{Holm}}$ values are 2-way Holm-adjusted paired $t$-tests (2-way Wilcoxon $p_{w,\text{Holm}}$: 130M vs.\ 0-hop / dev-$10^{-3}$ $w32$ $0.00391 / 0.695$, Q4 vs.\ $10^{-3}$ $w32$ $p_w=0.0195$; vs.\ matched $5\times 10^{-4}$ $w32$ $p_w=0.00195$ overall and $0.0137$ Q4; 1.3B 1.5e-3 $0.00391 / 0.00586$; 2.0e-3 $0.00391 / 0.131$; Reset-2048 $0.0195 / 0.00391$). English $p_{\text{Holm}}$ values are 3-way Holm (vs.\ Frozen $0.0412$ overall; $p_w=0.0625$ overall vs.\ 0-hop/$w32$; Q4 vs.\ $w32$ $p_{w,\text{Holm}}=0.0938$; 4-way Holm matching Table~\ref{tab:ood8k_results}'s 4-way English family gives $0.0550$ Frozen, $0.0903$ 0-hop, and $0.0962$ $w32$ overall, $0.0382$ H2 and $0.0126$ Q4 vs.\ $w32$). $^\dagger$GPU-contended run (TBPTT-$w32$ 1.5e-3 ran at $258.8$ vs.\ uncontended $541\text{--}571$ tok/s; \texttt{Stitch-}$w32$ 1.5e-3 included 2/10 contended articles at $231\text{--}337$ tok/s, uncontended median $476$ tok/s).}
+\label{tab:stitch}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccr@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{Pretrained Induction Gradient Alignment (64-Tok Distractor, $n=3$ Seeds 51001--51003, $r=8$)}} \\
+Model / Method & All-L Cos & Early-L (25\%) & Up-Half & L0 / L4 Cos & Min-L (idx) & NormR \\
+\midrule
+48L Mamba-2-1.3B (fp32): 0-hop ($\Xi_t$) & +0.6946 & +0.2184 & +0.9481 & +0.1170 / +0.0214 & +0.0214 (L4) & 0.6238 \\
+\quad TBPTT-$w32$ & +0.7328 & +0.5959 & +0.8684 & +0.4067 / +0.6992 & -0.0078 (L33) & 0.5675 \\
+\quad Stitch-$w4$ & +0.8282 & +0.5519 & +0.9678 & +0.3413 / +0.7494 & +0.3413 (L0) & 0.8027 \\
+\quad Stitch-$w8$ & +0.8613 & +0.6584 & +0.9706 & +0.3911 / +0.7876 & +0.3911 (L0) & 0.8382 \\
+\rowcolor[RGB]{238,246,252} \quad \textbf{Stitch-$w32$} & \textbf{+0.8906} & \textbf{+0.7214} & \textbf{+0.9795} & +0.4531 / +0.8276 & +0.4531 (L0) & \textbf{0.8678} \\
+\addlinespace[2pt]
+24L Mamba-2-130M (fp32): 0-hop ($\Xi_t$) & +0.6698 & +0.2764 & +0.9260 & +0.0547 / +0.3950 & +0.0547 (L0) & 0.6298 \\
+\quad TBPTT-$w32$ & +0.6600 & +0.5749 & +0.6942 & +0.5410 / +0.3880 & +0.1685 (L14) & 0.4817 \\
+\quad Stitch-$w8$ & +0.8540 & +0.6525 & +0.9575 & +0.4105 / +0.7781 & +0.4105 (L0) & 0.8343 \\
+\rowcolor[RGB]{238,246,252} \quad \textbf{Stitch-$w32$} & \textbf{+0.8868} & \textbf{+0.7397} & \textbf{+0.9686} & +0.6101 / +0.7906 & +0.6101 (L0) & \textbf{0.8576} \\
+\addlinespace[2pt]
+24L RWKV-7-1.5B (bf16): 0-hop ($\Xi_t$) & +0.6109 & +0.1908 & +0.8550 & +0.0194 / +0.2360 & +0.0194 (L0) & 0.5522 \\
+\quad TBPTT-$w32$ & +0.3389 & +0.5163 & +0.2701 & +0.2341 / +0.6229 & -0.0989 (L21) & 0.3452 \\
+\quad Stitch-$w8$ & +0.7628 & +0.5944 & +0.8834 & +0.2139 / +0.6716 & +0.2139 (L0) & 0.7452 \\
+\rowcolor[RGB]{238,246,252} \quad \textbf{Stitch-$w32$} & \textbf{+0.7810} & \textbf{+0.6280} & \textbf{+0.8935} & +0.2527 / +0.6891 & +0.2527 (L0) & \textbf{0.7620} \\
+\midrule
+\multicolumn{7}{l}{\textbf{Live 8,192-Token Streaming with RightLoRA-Stitch-$w32$ (RX 7900 XTX, $C{=}32$, $n{=}10$ Basque / $n{=}6$ Eng.)}} \\
+Suite \& Arm (LR) & NLL & PPL $\downarrow$ & Q4 PPL $\downarrow$ & tok/s / MiB & vs.\ 0-hop ($p_{\text{Holm}}$) & vs.\ TBPTT-$w32$ ($p_{\text{Holm}}$) \\
+\midrule
+\rowcolor[RGB]{238,246,252} 130M Basque (5e-4): \textbf{Stitch-$w32$} & 4.48085 & 88.75 & 90.87 & 1{,}050.5 / 694.8 & 10/10 ($1.08\times 10^{-4}$) & 5e-4: 10/10 ($5.19\times 10^{-4}$, Q4 9/10); 1e-3: 6/10 (0.590, Q4 2/10) \\
+\addlinespace[2pt]
+1.3B Basque (1.5e-3): 0-hop ($\Xi_t$) & 3.35613 & 28.79 & 26.15 & 607.2 / 3{,}188.0 & ref.\ (1.5e-3) & -- \\
+\quad TBPTT-$w32$ (1.5e-3) & 3.34222 & 28.38 & 26.33 & 258.8$^\dagger$ / 3{,}236.6 & -- & ref.\ (1.5e-3) \\
+\rowcolor[RGB]{238,246,252} \quad \textbf{Stitch-$w32$} (1.5e-3) & \textbf{3.31614} & \textbf{27.65} & \textbf{25.41} & 437.6$^\dagger$ / 3{,}258.9 & 10/10 ($0.00175$) & 9/10 ($0.00320$; Q4 10/10) \\
+\rowcolor[RGB]{238,246,252} 1.3B Basque (2.0e-3): \textbf{Stitch-$w32$} & 3.32907 & 28.00 & \textbf{25.80} & 486.8 / 3{,}259.1 & 10/10 ($0.00672$) & 6/10 ($0.0712$, n.s.; H2 9/10) \\
+\addlinespace[2pt]
+\rowcolor[RGB]{238,246,252} 1.3B +r2048 (5e-4): \textbf{Stitch-$w32$} & \textbf{3.24828} & \textbf{25.83} & \textbf{25.62} & 468.5 / 3{,}258.9 & 9/10 ($0.00558$) & 10/10 ($1.24\times 10^{-5}$) \\
+\rowcolor[RGB]{238,246,252} 1.3B English ($n{=}6$, 1e-3): \textbf{Stitch-$w32$} & 2.19083 & 9.46 & \textbf{8.90} & 480.0 / 3{,}258.9 & 5/6 ($0.0602$, n.s.; Q4 4/6) & 5/6 ($0.0602$, n.s.; Q4 6/6, 0.00948) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.92}\setlength{\tabcolsep}{4.0pt}
+\caption{Exploratory 65,536-token four-segment multi-domain continual stress test ($n=2$ disjoint streams, 2,048 Adam updates, hard state reset evaluation on 48L Mamba-2-1.3B; Stream~1 / Stream~2). Early-2k is the opening 2,048 tokens evaluated after 63,488 intervening tokens; WT2 is WikiText-2 4k test PPL; $1\times/5\times$ EM is post-reset verbatim needle exact match. Matched-LR \texttt{Stitch-}$w32$ attains the lowest streaming PPL ($6.24 / 5.64$). Exploratory \texttt{DiagFisher} (Remark~\ref{rem:diag_fisher}, $\gamma_{\mathrm{F}}=2.0$) uses $3\times$ higher nominal LR ($1.5\times 10^{-3}$, final $\|A_r\|_F=56.45 / 57.43$ vs.\ $31.17 / 31.48$; $+12.1$ MiB peak VRAM on Stream~1 with transient pre-step $A_r$ snapshot; Stream~2 pre-allocated the $6.0$ MiB Fisher buffer, adding $+6.0$ MiB to baselines) and is calibrated on WikiText-2 validation; see Appendix~\ref{app:64k_stress} for the matched-LR 32k retention-vs.-stability trade-off and $0\text{--}10\%$ $1\times/5\times$ needle EM caveat.}
+\label{tab:64k_exploratory}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccr@{}}
+\toprule
+Arm (LR) & Stream PPL $\downarrow$ & Early-2k PPL $\downarrow$ & WT2 4k PPL $\downarrow$ & 1$\times$/5$\times$ EM & Peak VRAM (MiB) & Speed (tok/s) \\
+\midrule
+Frozen (lr=0) & 95.12 / 98.72 & 3.707 / 7.543 & 9.891 / 9.891 & 0/0\%; 0/0\% & 2{,}758.5 / 2{,}796.4 & 1{,}653.1 / 1{,}530.3 \\
+0-hop RightLoRA (5e-4) & 6.65 / 5.86 & 3.050 / 5.395 & 10.920 / 10.558 & 10/10\%; 10/10\% & 3{,}189.9 / 3{,}196.4 & 584.5 / 547.0 \\
+TBPTT-$w32$ (5e-4) & 6.50 / 6.09 & 3.033 / 5.394 & 10.911 / 10.635 & 10/10\%; 10/10\% & 3{,}238.3 / 3{,}244.4 & 564.3 / 502.8 \\
+\rowcolor[RGB]{238,246,252} Stitch-$w32$ (5e-4) & \textbf{6.24} / \textbf{5.64} & 2.885 / 5.068 & 10.824 / 10.487 & 10/10\%; 10/10\% & 3{,}260.5 / 3{,}266.5 & 471.5 / 430.3 \\
+Stitch-$w32$ + DiagFisher (1.5e-3, 3$\times$ LR) & 6.29 / 5.85 & 2.812 / 4.918 & 9.815 / 9.684 & 10/10\%; 10/0\% & 3{,}272.6 / 3{,}272.6 & 418.8 / 415.5 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

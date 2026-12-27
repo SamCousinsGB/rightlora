@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.92}
+\caption{Single-layer and stacked exactness across five right-action families ($n=10$ seeds 51001--51010, 600/600 pass for $T\in\{200,1000,4000\}$; $T=4000$ shown; global fp64 range $3.40\times 10^{-16}\text{--}2.89\times 10^{-15}$, $T=4000$ $\le 2.06\times 10^{-15}$, $\min\cos=1.000000000$) and stacked 2L/4L alignment ($T=200$, fp64; NL denotes nonlinear blocks; 2L/4L NL top-layer range $4.42\times 10^{-16}\text{--}8.51\times 10^{-16}$). mLSTM implements \citet{beck2024xlstm} Sec.~2.3 sigmoid forget and exponential input gates (parameterized with bounded $\log i_t = -2\sigma(\cdot) \in (-2, 0)$ in our benchmark) and Eq.~(77) normalizer $\max(|n_t^\top q_t|, \exp(-\tilde{m}_t))$ (global $\min\tilde{i}_t=0.2785$, Eq.~(77) floor active on 45.0\% of steps at $T=4000$, stabilization invariance $6.66\times 10^{-16}$ output / $8.18\times 10^{-16}$ gradient, zero underflow; independent standalone cross-check in Table~\ref{tab:r1_controls}).}
+\label{tab:suite1_exactness}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Cell Family & \multicolumn{3}{c}{1-Layer Max Rel.\ Err.\ ($T{=}4000$)} & 1-Layer $d{=}0$ Cos & 2L Lin.\ 1-Hop & 4L NL Top & 4L NL $\Xi_t$ Cos & 4L NL $d{=}0$ \\
+\cmidrule(lr){2-4}
+ & fp64 Dense & fp64 Final & fp32 Dense & Dense / Final & L1 Max Err. & L4 Max Err. & L1 / L3 & L1 Cos \\
+\midrule
+Mamba-2 SSD & $7.53\times 10^{-16}$ & $2.06\times 10^{-15}$ & $4.45\times 10^{-7}$ & 0.187 / 0.133 & $9.54\times 10^{-16}$ & $8.12\times 10^{-16}$ & 0.701 / 0.920 & 0.143 \\
+GLA & $3.77\times 10^{-16}$ & $1.69\times 10^{-15}$ & $1.90\times 10^{-7}$ & 0.495 / 0.296 & $7.30\times 10^{-16}$ & $5.54\times 10^{-16}$ & 0.766 / 0.939 & 0.256 \\
+Gated DeltaNet & $3.70\times 10^{-16}$ & $1.21\times 10^{-15}$ & $1.90\times 10^{-7}$ & 0.547 / 0.360 & $7.92\times 10^{-16}$ & $5.43\times 10^{-16}$ & 0.715 / 0.929 & 0.238 \\
+RWKV-7 ``Goose'' & $3.55\times 10^{-16}$ & $1.19\times 10^{-15}$ & $1.86\times 10^{-7}$ & 0.538 / 0.362 & $7.42\times 10^{-16}$ & $6.41\times 10^{-16}$ & 0.764 / 0.930 & 0.261 \\
+mLSTM (Eq.~77) & $3.64\times 10^{-16}$ & $1.79\times 10^{-15}$ & $1.94\times 10^{-7}$ & 0.447 / 0.237 & $7.33\times 10^{-16}$ & $4.78\times 10^{-16}$ & 0.768 / 0.923 & 0.321 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

@@ -28,6 +28,9 @@ jobs:
           python tests/test_stitch_mamba2.py
           python tests/test_mamba2_cli_and_dir.py
           python scripts/p3_unit_checks.py
+      - name: Verify all paper numbers against sealed JSON logs
+        run: |
+          python scripts/verify_v8_paper_numbers.py --require-lr-fairness
       - name: Run offline examples
         run: |
           python examples/quickstart.py

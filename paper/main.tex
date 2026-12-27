@@ -1,0 +1,888 @@
+\ifdefined\XeTeXversion\else\pdfoutput=1\fi
+\documentclass[10pt]{article}
+\usepackage[preprint]{tmlr}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\allowdisplaybreaks
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color[RGB]{0,90,156}\bfseries,
+  commentstyle=\color[RGB]{95,105,115}\itshape,
+  stringstyle=\color[RGB]{0,130,90},
+  frame=single,
+  rulecolor=\color[RGB]{205,212,220},
+  backgroundcolor=\color[RGB]{248,250,252},
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.5em,
+  belowskip=0.5em,
+  showstringspaces=false,
+  breaklines=true
+}
+
+\title{RightLoRA: Constant-Memory Value-Path Credit\\ for Matrix-State Language Models}
+
+\author{\name Sam Cousins \email sam@dendritic.uk \\
+      \addr Independent Researcher}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Online adaptation of recurrent language models via backpropagation through time (BPTT) requires $O(T)$ memory, while truncated BPTT (TBPTT-$w$) severs credit beyond $w$ tokens. We observe that five matrix-state families (Mamba-2, Gated Linear Attention, Gated DeltaNet, RWKV-7, and mLSTM) apply non-scalar transitions only on the \emph{right} key side of $P \times k$ head states. Value-path LoRA with a frozen down-projection acts on the \emph{left}, commuting with right transitions to compress exact fixed-weight BPTT gradients into an $r \times k$ trace per head. \textbf{RightLoRA} stores $O(Mrk)$ traces, $P\times$ below row-decoupled RTRL, matching single-layer and top-layer fp64 BPTT to $\le 2.89\times 10^{-15}$. In deep nonlinear stacks, pure 0-hop RightLoRA truncates cross-layer credit: it beats TBPTT-$w32$ under periodic state resets on Mamba-2-1.3B Basque streams, yet degrades during un-reset state collapse. \textbf{RightLoRA-Stitch-$w$} restores local cross-layer credit at flat $O(w)$ chunk memory via boundary trace injection, lifting 1.3B induction alignment from $+0.695$ to $+0.891$ at $3.18\,\text{GiB}$ VRAM while lowering matched-LR Basque perplexity in both reset and un-reset regimes. Without fused Triton kernels, \texttt{Stitch-}$w32$ adds throughput overhead over TBPTT-$w32$, leaves earliest-layer lags beyond $w$ truncated, and shows non-significant overall English gains.
+\end{abstract}
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+Modern linear-time language models, including Mamba-2 \citep{dao2024transformers}, Gated Linear Attention (GLA; \citealp{yang2024gated}), Gated DeltaNet \citep{yang2024gateddeltanet}, RWKV-7 \citep{peng2025rwkv7}, and xLSTM \citep{beck2024xlstm}, process arbitrarily long contexts in constant $O(1)$ inference memory by compressing history into per-head matrix states $H_{m,t} \in \mathbb{R}^{P \times k}$. Yet adapting these models online during deployment remains memory-bound. Exact backpropagation through time (BPTT; \citealp{werbos1990backpropagation}) stores intermediate activations across sequence length $T$, so naive autograd memory grows linearly with $T$. Truncated BPTT (TBPTT; \citealp{williams1990efficient}) backpropagates only through the last $w$ tokens, cutting memory to $O(w)$, yet even this reaches $2.34\,\text{GiB}$ at $w=128$ for a 130M-parameter Mamba-2 model in fp32 ($74\,\text{GiB}$ extrapolated to $T=4096$). It also severs temporal credit beyond $w$ tokens, failing whenever a retrieval or schema dependency spans more than $w$ steps. Classical real-time recurrent learning (RTRL; \citealp{williams1989learning}) propagates exact sensitivities forward in $O(1)$ memory in $T$, but for a rank-$r$ adapter over $M$ heads requires $O(M P^2 r k)$ scalars for dense Jacobians (or $O(M P r k)$ for row-decoupled traces), which remains prohibitive at language-model widths.
+
+These models share one structural property that sidesteps this trade-off for value-path adapters. In all five architectures above, every non-scalar transition multiplies the per-head state from the \emph{right} (key side), while only a scalar multiplies it from the \emph{left} (value side):
+\begin{equation}
+\label{eq:intro_recurrence}
+H_{m,t} = \lambda_{m,t} H_{m,t-1} A_{m,t} + v_{m,t} b_{m,t}^\top,
+\qquad
+y_{m,t} = H_{m,t} q_{m,t},
+\end{equation}
+where $\lambda_{m,t} \in \mathbb{R}$ is a head-scalar decay and $A_{m,t} \in \mathbb{R}^{k \times k}$ is an arbitrarily expressive time-varying key-side transition. Intuitively, an adapter acting on the left of $H$ never mixes with transitions acting on the right, so its effect on the state can be tracked by an $r \times k$ trace instead of a full RTRL Jacobian. Parameterizing the value path for layer input $u_t \in \mathbb{R}^{d_{\mathrm{in}}}$ with frozen-down-projection LoRA (LoRA-FA; \citealp{hu2022lora,zhang2023lorafa}), we write $v_{m,t} = v_{m,t}^{(0)} + A_{r,m} z_t$ with frozen down-projection $B_r \in \mathbb{R}^{r \times d_{\mathrm{in}}}$, $z_t := B_r u_t \in \mathbb{R}^r$, and plastic up-projection $A_{r,m} \in \mathbb{R}^{P \times r}$ (reversing the $A$/$B$ down/up-projection letter convention of \citealp{hu2022lora,zhang2023lorafa}, where ``FA'' denotes freezing the down-projection $A$). Here $v_{m,t}^{(0)} = W_{0,m} u_t$ for standard value-projection LoRA, or a post-activation base value stream for additive bypass placement on pretrained checkpoints. Left multiplication by $A_{r,m}$ commutes with scalar $\lambda_{m,t}$, and associativity lets it pass the right factor $A_{m,t}$ untouched. By induction on $t$, $H_{m,t} = H_{m,t}^{(0)} + A_{r,m} \Xi_{m,t}$, where $\Xi_{m,t} \in \mathbb{R}^{r \times k}$ and the exact online gradient for step loss $\ell_t$ obey:
+\begin{equation}
+\label{eq:intro_twoline}
+\Xi_{m,t} = \lambda_{m,t} \Xi_{m,t-1} A_{m,t} + z_t b_{m,t}^\top,
+\qquad
+\nabla_{A_{r,m}} \ell_t = g_{m,t} (\Xi_{m,t} q_{m,t})^\top,
+\end{equation}
+with $g_{m,t} := \partial \ell_t / \partial y_{m,t} \in \mathbb{R}^P$ obtained from a single-step spatial backward pass (Figure~\ref{fig:right_action}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig1_right_action_diagram.pdf}
+  \caption{\textbf{RightLoRA overview and measured RAM.} \textbf{A:} Non-scalar key-side transitions $A_t$ commute with left LoRA-FA factor $A_r$, compressing exact sensitivity into $\Xi_t \in \mathbb{R}^{r \times k}$ ($O(Mrk)$ RAM, $P\times$ smaller than row-decoupled RTRL, $O(rk)$ trace update/head). \textbf{B:} Live fp32 adaptation RAM on pretrained 12L RWKV-7-0.1B (R7) and 24L Mamba-2-130M (M2) via \texttt{saved\_tensors\_hooks}: RightLoRA stays flat at $6.34\,\text{MiB}$ ($0.28$ trace) and $41.40\,\text{MiB}$ ($2.25$ trace), while naive TBPTT reaches $408\,\text{MiB}$ ($64\times$) and $2.34\,\text{GiB}$ ($58\times$) at $w=128$ ($12.7 / 74.1\,\text{GiB}$ extrapolated at $T=4096$).}
+  \label{fig:right_action}
+\end{figure}
+
+Equation~\eqref{eq:intro_twoline} defines \textbf{RightLoRA} (Right-Action Online LoRA). It stores only $M r k$ trace scalars per layer ($r/P$ of the forward state $H_t$), never materializes $A_{m,t} \in \mathbb{R}^{k \times k}$, and attaches to supported right-action layers via the five-family wrappers in our frozen \texttt{rightlora} Python package (shown below for a Gated DeltaNet layer using the C++17 AVX2 matrix-free update):
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+from rightlora import wrap_rightlora
+model = wrap_rightlora(model, rank=8, alpha=8.0,
+                       target_cells={"v_proj": (M, k)}, use_cpp=True)
+adapter = model.rightlora_adapters["v_proj"]
+# Per streaming token t (zero BPTT graph; matrix-free AVX2 O(rk) update):
+adapter.state.update_gdn(z_t=adapter.state.project_z(u_t),
+                         lam_t=lam_t, beta_t=beta_t, k_hat_t=k_hat_t, q_t=q_t)
+adapter.compute_grad(g_t=g_t)  # exact BPTT grad accumulated into adapter.A_r.grad
+\end{lstlisting}
+\end{minipage}
+
+This identity has explicit boundaries. It applies to right-action value paths only (requiring an additive post-activation value-injection bypass on pretrained Mamba-2 and RWKV-7 to avoid upstream nonlinearities), requires $B_r$ to stay frozen, holds strictly at fixed parameters, and in deep stacks keeps credit exact within each layer while truncating cross-layer temporal credit at 0 hops (Section~\ref{sec:thm3}). To recover local nonlinear cross-layer credit at $O(w)$ chunk memory ($O(1)$ in $T$) without custom backward kernels, Section~\ref{sec:stitch_w} introduces \textbf{RightLoRA-Stitch-$w$}, which injects the boundary trace $\Xi_{t_{0,c}}$ into each $w$-token chunk entry state. Our GPU benchmarks use vectorized PyTorch chunkwise matmuls rather than custom fused Triton kernels, which remain future work. Throughout, we compare against immediate-gradient updates, written $d=0$ following \citet{shalevmerin2026immediate} (zero trace decay, i.e., immediate gradients with no temporal trace; unrelated to input width $d_{\mathrm{in}}$), and truncated BPTT with window $w$ (TBPTT-$w$). On continuous multi-block streams (Section~\ref{sec:codelm_text}), our BPTT baseline detaches gradients at block boundaries (Block-BPTT-LoRA) while $\Xi_t$ carries credit across them; a block-reset control confirms that cross-block trace persistence accounts for the measured bits-per-token (BPT) difference.
+
+\paragraph{Contributions.}
+Our central thesis is that \textbf{RightLoRA} gives exact, constant-memory fixed-weight BPTT gradients for value-path LoRA in right-action matrix-state models, paired with \textbf{RightLoRA-Stitch-$w$} to recover local cross-layer credit in deep stacks at flat memory in $T$:
+\begin{enumerate}
+  \item \textbf{Core theory and supporting bounds (Section~\ref{sec:theory}, Appendix~\ref{app:proofs}):} Exact fixed-weight BPTT equivalence for five matrix-state families at $O(Mrk)$ RAM (Theorem~\ref{thm:right_action}), serving-tax analysis for merged vs.\ bypass placement, and zero-double-counting chunk-boundary stitching (\texttt{RightLoRA-Stitch-}$w$, Proposition~\ref{prop:stitch_w}). Supporting results characterize why scalar left transitions are necessary (Theorem~\ref{thm:commutant}, explaining Mamba-1/Griffin), bound multi-layer truncation (Theorem~\ref{thm:multilayer_bias}), and derive exact lazy event skipping (Theorem~\ref{thm:lazy_skip}) and vectorized chunkwise GPU scans (Section~\ref{sec:gpu_chunkwise}).
+  \item \textbf{Exactness, CPU microkernels, and GPU scaling (Section~\ref{sec:suite1}):} Across five right-action families (including log-stabilized \citealp{beck2024xlstm} Eq.~(77) mLSTM), 600/600 CPU checks match fp64 BPTT to $\le 2.89\times 10^{-15}$ ($\le 2.06\times 10^{-15}$ at $T=4000$). C++17 AVX2 microkernels run at $0.33\text{--}0.63\,\mu\text{s/step}$ ($18.2\times$ faster at 5\% active fraction). Chunkwise GPU scans on an RX 7900 XTX match fp64 BPTT ($\le 2.40\times 10^{-15}$) and hold 64-layer 7B-shape activation-plus-trace VRAM flat at $262.8\text{--}269.8\,\text{MiB}$, where Full BPTT OOMs at $T \ge 8192$.
+  \item \textbf{Controlled 10-seed benchmarks and ablations (Section~\ref{sec:suite2}):} 48/48 Holm-corrected paired-$t$ wins over short-window online baselines on MQAR-Shift (matching Full BPTT within the 95\% CI on Mamba-2), lower CodeLM-Shift BPT than Block-BPTT via cross-block $\Xi_t$ persistence (isolated by a block-reset control), real-file adaptation, rank/depth/frozen-$B_r$ ablations ($-54.5$ to $-60.5$ pt drop when $B_r$ is unfrozen), and pure-SGD verification.
+  \item \textbf{Pretrained 130M--1.5B streaming and 1.3B GPU trade-offs (Sections~\ref{sec:test3a}--\ref{sec:english_1b}):} On 48L Mamba-2-1.3B and 24L RWKV-7-1.5B, top-layer gradients match fp64 BPTT ($\le 1.08\times 10^{-15}$) in $12.0/1.5\,\text{MiB}$ trace RAM; RightLoRA wins 5/5 schema-shift seeds at 0.1B/130M. On $n=10$ 8k Basque streams, 0-hop beats matched reset-TBPTT-$w32$ at 1.3B ($25.92$ vs.\ $26.23$, 10/10), ties matched 130M $w32$ overall ($93.52$ vs.\ $92.48$, Q1 10/10) while trailing $10^{-3}$ $w32$ ($89.18$), and holds $3.11\,\text{GiB}$ VRAM (TBPTT OOMs at $w=2{,}048$).
+  \item \textbf{Locally bridging the 0-hop barrier (Proposition~\ref{prop:stitch_w}, Section~\ref{sec:stitch_and_64k}):} \texttt{RightLoRA-Stitch-}$w$ yields an exact zero-double-counting gradient decomposition (fp64 error $2.862\times 10^{-15}$ at $w=1$, $0.000\times 10^{0}$ at $w=T$). On 64-token induction ($n=3$), \texttt{Stitch-}$w32$ lifts alignment to $+0.891$ on Mamba-2-1.3B (L4 $+0.021 \to +0.828$) and $+0.781$ on RWKV-7-1.5B. At $3.18\,\text{GiB}$ flat VRAM and $11\text{--}17\%$ uncontended ($19\text{--}23\%$ raw) throughput overhead without fused Triton kernels, it lowers matched-LR Basque PPL ($27.65$ un-reset, $25.83$ reset-2048); an exploratory $n=2$ 64k probe appears in Appendix~\ref{app:64k_stress}.
+\end{enumerate}
+
+% ==============================================================================
+\section{Background and Related Work}
+\label{sec:background}
+% ==============================================================================
+
+\subsection{Right-Action Matrix-State Sequence Models}
+
+Linear-time recurrent sequence models replace quadratic softmax attention with a fixed-size matrix memory per head \citep{katharopoulos2020transformers,schlag2021linear}. Although developed across separate state-space, linear-attention, and gated-RNN communities, five widely used architectures share the exact right-action matrix-state recurrence~\eqref{eq:intro_recurrence}, summarized in Table~\ref{tab:right_action_family}. In Mamba-2/SSD (Structured State Space Duality; \citealp{dao2024transformers}), each head applies a scalar decay $\alpha_t$ with $A_t = I_k$, write key $b_t = \Delta_t B_t$, and optional scalar skip $D_{\mathrm{skip},m} v_{m,t}$ (present in official Mamba-2 implementations; \citealp{dao2024transformers}). GLA \citep{yang2024gated} generalizes decay to a key-side diagonal vector $\mathrm{diag}(\gamma_t)$. DeltaNet \citep{schlag2021linear,yang2024parallelizing} applies a rank-1 erasure $A_t = I_k - \beta_t \hat{k}_t \hat{k}_t^\top$ (with Householder-like $L_2$-normalized keys $\hat{k}_t$ in \citealp{yang2024parallelizing}), and Gated DeltaNet (GDN; \citealp{yang2024gateddeltanet}) scales it by $\alpha_t \in (0, 1)$. RWKV-7 ``Goose'' \citep{peng2025rwkv7} extends this to a diagonal-plus-low-rank (DPLR) right transition $\mathrm{diag}(\mathbf{w}_t) - \hat{\kappa}_t(a_t \odot \hat{\kappa}_t)^\top$ plus a per-head scalar bonus readout on $v_{m,t}$. Finally, mLSTM in xLSTM \citep{beck2024xlstm} uses log-stabilized scalar gates $(\tilde{f}_t, \tilde{i}_t)$ with stabilizer $\tilde{m}_t$ and normalizes readout queries by $\max(|n_t^\top q_t|, \exp(-\tilde{m}_t))$ (\citealp{beck2024xlstm}, Appendix~A.3, Eqs.~77 and~84). Recent work has also documented that pretrained Mamba models trained at fixed context lengths (e.g., 2,048 tokens) degrade when extrapolated without modification, attributed to oversized-state over-retention and inability to forget (``Stuffed Mamba''; \citealp{chen2025stuffed}), limited effective receptive fields from fast decay in Mamba-1 \citep{benkish2025decimamba}, and global-channel cumulative decay (analyzed on Mamba-1 and mitigated across Mamba-1 and Mamba-2 in \citealp{ye2025longmamba}); we control for this phenomenon explicitly in Section~\ref{sec:suite3}.
+
+By contrast, earlier selective SSMs and gated diagonal recurrences such as Mamba-1 \citep{gu2023mamba} (per-channel, per-state Hadamard decays $\bar{A}_{p,c,t} = \exp(\Delta_{p,t} A_{p,c})$) and RG-LRU in Griffin \citep{de2024griffin} (1D gated linear recurrence with per-channel diagonal decays $\Lambda_t = \mathrm{diag}(\mu_t)$) assign distinct decays across value channels $p \in \{1,\dots,P\}$. By Theorem~\ref{thm:commutant}, this left-versus-right distinction separates models that admit $P$-fold compressed exact online LoRA from those that do not.
+
+\begin{table}[t]
+\centering
+\caption{Exact instantiation of Theorem~\ref{thm:right_action} across five representative right-action matrix-state architectures. Every right-action architecture admits exact value-path online LoRA-FA in $O(r k)$ trace memory and an $O(r k)$ matrix-free trace update per head, without materializing $A_t \in \mathbb{R}^{k \times k}$. Here $z_t = B_r u_t \in \mathbb{R}^r$, head indices $m$ are suppressed, and RWKV-7 vector decay $\mathbf{w}_t$ is distinct from TBPTT window $w$.}
+\label{tab:right_action_family}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Architecture & $\lambda_t$ & Key-Side Matrix $A_t \in \mathbb{R}^{k \times k}$ & $b_t$ & Matrix-Free $O(rk)$ Trace Update $\Xi_t \in \mathbb{R}^{r \times k}$ & Exact? \\
+\midrule
+Mamba-2 / SSD \citep{dao2024transformers} & $\alpha_t \in (0,1)$ & $I_k$ & $\Delta_t B_t$ & $\Xi_t = \alpha_t \Xi_{t-1} + z_t (\Delta_t B_t)^\top$ & Exact \\
+GLA \citep{yang2024gated} & $1$ & $\mathrm{diag}(\gamma_t)$ & $k_t$ & $\Xi_t = \Xi_{t-1} \odot (\mathbf{1}_r \gamma_t^\top) + z_t k_t^\top$ & Exact \\
+Gated DeltaNet \citep{yang2024gateddeltanet} & $\alpha_t \in (0,1)$ & $I_k - \beta_t \hat{k}_t \hat{k}_t^\top$ & $\beta_t \hat{k}_t$ & $p_t = \Xi_{t-1} \hat{k}_t;\; \Xi_t = \alpha_t \Xi_{t-1} + \beta_t (z_t - \alpha_t p_t) \hat{k}_t^\top$ & Exact \\
+RWKV-7 ``Goose'' \citep{peng2025rwkv7} & $1$ & $\mathrm{diag}(\mathbf{w}_t) - \hat{\kappa}_t (a_t \odot \hat{\kappa}_t)^\top$ & $\tilde{k}_t$ & $p_t = \Xi_{t-1} \hat{\kappa}_t;\; \Xi_t = \Xi_{t-1} \odot (\mathbf{1}_r \mathbf{w}_t^\top) - p_t (a_t \odot \hat{\kappa}_t)^\top + z_t \tilde{k}_t^\top$ & Exact \\
+mLSTM / xLSTM \citep{beck2024xlstm} & $\tilde{f}_t$ (stab.) & $I_k$ & $\tilde{i}_t k_t$ & $\Xi_t = \tilde{f}_t \Xi_{t-1} + \tilde{i}_t z_t k_t^\top$ ($\tilde{q}_t = \frac{q_t}{\max(|n_t^\top q_t|, \exp(-\tilde{m}_t))}$) & Exact \\
+\midrule
+Mamba-1 \citep{gu2023mamba} / Griffin \citep{de2024griffin} & \multicolumn{4}{c}{Per-channel Hadamard / left-diagonal decays ($\Lambda_t \notin \mathbb{R} \cdot I_P$; breaks left commutation, Theorem~\ref{thm:commutant})} & No ($O(Prk)$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Online Temporal Credit Assignment and Parameter-Efficient Test-Time Adaptation}
+
+Online gradient estimation for recurrent networks traces back to RTRL \citep{williams1989learning} and TBPTT \citep{williams1990efficient}; see \citet{marschall2020unified} for a taxonomy. Because exact RTRL scales cubically to quartically in hidden width, prior work introduced unbiased stochastic rank-1 approximations (UORO; \citealp{tallec2018unbiased}), Kronecker factorizations (KF-RTRL, \citealp{mujika2018approximating}; Optimal Kronecker-Sum, \citealp{benzing2019optimal}), sparse Jacobians (SnAp; \citealp{menick2021practical}), biologically inspired local eligibility traces (e-prop, \citealp{bellec2020solution}; OSTL, \citealp{bohnstingl2022online}; post-synaptic SNN traces, \citealp{summe2023online}), temporal predictive coding with RTRL \citep{potter2026tpc}, and certified low-rank dense-RNN bounds (SK-RTRL; \citealp{yi2026skrtrl}). Online RTRL variants have also been applied to partially observable reinforcement learning (\citealp{irie2023exploring,elelimy2024real,lemmel2025rtrrl,farr2026streaming}), alongside one-step streaming memory architectures (\citealp{elsayed2026srm}).
+
+More closely related to our work are structured online rules for linear or leaky recurrent layers (Table~\ref{tab:prior_art}). \citet{zucchet2023online} showed that elementwise diagonal linear recurrent units (LRUs; \citealp{orvieto2023resurrecting}, which use 1D vector states) decouple RTRL into $O(MP d_{\mathrm{in}})$ per-layer traces with a 0-hop multi-layer approximation, and \citet{wang2026sparc} explored shared spectral retention control. Recent work by \citet{liu2026kprop} (K-prop) propagates temporal kernel gains across deep nonlinear leaky networks with $G$ distinct time constants (exact in the final layer or when nonlinearity derivatives $\rho'$ are constant, i.e., linear activations, storing $O(G N^2)$ synaptic traces per layer, or $O(G M P r)$ for LoRA adapters), offering an approximate multi-layer alternative to 0-hop truncation when cross-layer credit dominates. \citet{wu2026rest} (REST) decouples spatial and temporal dependency traces across deep spatiotemporal networks using structural co-optimization and unbiased sampling, and \citet{millidge2025generalising} generalized E-prop to deep multi-layer traces. Concurrently, \citet{shalevmerin2026immediate} argued that immediate $d=0$ derivatives (with Adam or SGD) suffice across seven recurrent architectures including xLSTM (sLSTM), RetNet, and RWKV (documenting RWKV+Adam instability on chaotic dynamics), BCI drift, and Appendix~N $d=0$ LoRA probes on Mamba-130M and Mamba-1.4B, while explicitly leaving held-out validation at LoRA scale to future work and not testing long-range associative recall or exact right-action traces (alongside sparse gradient transport in \citealp{shalevmerin2026massive}). In a frozen-backbone linear value path, the immediate derivative credits only the current write, so long-range associative retrieval is precisely where $d=0$ is structurally blind; our experiments delimit rather than contradict their claim.
+
+Online language-model adaptation during evaluation builds on dynamic evaluation \citep{krause2018dynamic}, which adapts full model weights via truncated BPTT over recent context. Separately, LoRA \citep{hu2022lora} reduces parameter and optimizer memory and frozen-down-projection LoRA-FA \citep{zhang2023lorafa} further reduces activation memory during standard offline backpropagation, while test-time training architectures such as TTT \citep{sun2024learning} and Titans \citep{behrouz2024titans} fold self-supervised inner loops into the forward hidden state via meta-pretraining. Unlike dynamic evaluation, RightLoRA replaces full-weight $O(w)$ TBPTT with an $O(Mrk)$ value-path trace; unlike TTT and Titans, it adapts existing pretrained checkpoints on external streaming losses without meta-training; and unlike offline LoRA-FA, it uses frozen $B_r$ to remove the $O(T)$ BPTT tape.
+
+Combining forward-mode RTRL sensitivity transport \citep{williams1989learning} across chunk boundaries with reverse-mode TBPTT \citep{williams1990efficient} inside $w$-step chunks (bridging the past- and future-facing perspectives of \citealp{marschall2020unified}) normally requires propagating full uncompressed sensitivity tensors ($O(MP^2rk)$ or $O(MPrk)$) across boundaries. Our \texttt{RightLoRA-Stitch-}$w$ extension (Section~\ref{sec:stitch_w}) specializes this mixed-mode principle to right-action layers: Theorem~\ref{thm:right_action}'s compressed $O(Mrk)$ trace makes within-layer boundary stitching tractable at $O(Mrk + wM(P+k))$ memory, while omitting cross-layer boundary Jacobians beyond $w$ steps. In Section~\ref{sec:stitch_and_64k}, we also test post-step diagonal Fisher damping adapted from Elastic Weight Consolidation (EWC; \citealp{kirkpatrick2017overcoming}) in an exploratory continual-forgetting stress test.
+
+\input{tables/tab2_prior_art}
+
+% ==============================================================================
+\section{Theory: Constant-Memory Online Adaptation for Right-Action Layers}
+\label{sec:theory}
+% ==============================================================================
+
+This section characterizes when exact online temporal credit assignment is possible for low-rank value-path adaptation in matrix-state sequence models. Complete proofs of Theorems~1--4 and Proposition~\ref{prop:stitch_w} (and the formal statement of Theorem~\ref{thm:multilayer_bias}'s multi-layer bounds) appear in Appendix~\ref{app:proofs}.
+
+\subsection{Right-Action Formulation and LoRA-FA Value-Path Parameterization}
+\label{sec:setup}
+
+Consider a multi-head matrix-state layer with $M$ heads, model input width $D := d_{\mathrm{in}}$, per-head value dimension $P$, total value width $N = M P$, and per-head key/state dimension $k$. At step $t \in \{1, \dots, T\}$, given input $u_t \in \mathbb{R}^{d_{\mathrm{in}}}$, each head $m \in \{1, \dots, M\}$ maintains $H_{m,t} \in \mathbb{R}^{P \times k}$ and produces readout $y_{m,t} \in \mathbb{R}^P$.
+
+\begin{definition}[Right-Action Matrix-State Recurrence with LoRA-FA Value Adapter]
+\label{def:right_action}
+A multi-head sequence layer is a \emph{right-action matrix-state layer} if each head $m \in \{1, \dots, M\}$ evolves from an initial state $H_{m,0} \in \mathbb{R}^{P \times k}$ according to
+\begin{equation}
+\label{eq:right_action_state}
+H_{m,t} = \lambda_{m,t} H_{m,t-1} A_{m,t} + v_{m,t} b_{m,t}^\top,
+\qquad
+y_{m,t} = H_{m,t} q_{m,t},
+\end{equation}
+where $\lambda_{m,t} \in \mathbb{R}$ is a head-scalar retention factor, $A_{m,t} \in \mathbb{R}^{k \times k}$ is an arbitrary time-varying key-side transition matrix, $b_{m,t} \in \mathbb{R}^k$ is the write-key vector, $q_{m,t} \in \mathbb{R}^k$ is the effective read-query vector, and $v_{m,t} \in \mathbb{R}^P$ is the value vector. Under frozen-down-projection LoRA (LoRA-FA; \citealt{hu2022lora,zhang2023lorafa}) of rank $r \ge 1$ on the value path,
+\begin{equation}
+\label{eq:lorafa_val}
+v_{m,t} = v_{m,t}^{(0)} + A_{r,m} z_{m,t},
+\qquad
+z_{m,t} := B_{r,m} u_t \in \mathbb{R}^r,
+\end{equation}
+where $v_{m,t}^{(0)} \in \mathbb{R}^P$ is an $A_{r,m}$-independent base value stream ($v_{m,t}^{(0)} = W_{0,m} u_t$ for standard value-projection LoRA, or a post-activation base value stream for additive bypass adapters on pretrained checkpoints), $B_{r,m} \in \mathbb{R}^{r \times d_{\mathrm{in}}}$ is a frozen down-projection (absorbing $\alpha_{\mathrm{LoRA}}/r$), and $A_{r,m} \in \mathbb{R}^{P \times r}$ is the plastic up-projection. In our implementation and memory budgets, a single $B_r \in \mathbb{R}^{r \times d_{\mathrm{in}}}$ is shared across all $M$ heads ($z_t = B_r u_t$).
+\end{definition}
+
+Throughout, $\mathcal{L} = \sum_{t=1}^T \ell_t$ denotes a differentiable sequence loss, and $g_{m,t} := \partial \ell_t / \partial y_{m,t} \in \mathbb{R}^P$ denotes the instantaneous spatial loss gradient at head $m$. Setting $r = d_{\mathrm{in}}$ and $B_r = I_{d_{\mathrm{in}}}$ recovers full value-projection online learning as a special case.
+
+\subsection{Theorem 1: Right-Action Value-Path Factorization and Exact Online LoRA-FA}
+\label{sec:thm1}
+
+The adapter's effect on the state factors as the fixed left matrix $A_{r,m}$ times a small $r \times k$ trace that obeys the same recurrence as $H_{m,t}$, so tracking that trace is enough to recover the exact BPTT gradient.
+
+\begin{theorem}[Right-Action Value-Path Factorization and Exact Online LoRA-FA]
+\label{thm:right_action}
+Consider a right-action layer (Definition~\ref{def:right_action}) in which $H_{m,0}$ and $\{u_t, v_{m,t}^{(0)}, \lambda_{m,t}, A_{m,t}, b_{m,t}, q_{m,t}\}_{t=1}^T$ are independent of $\{A_{r,m}\}_{m=1}^M$, and each step loss $\ell_t$ depends on $\{H_{m,s}\}_{s \le t}$ solely through $\{y_{m,t}\}_{m=1}^M$. For each head $m \in \{1, \dots, M\}$, define the compressed rank-$r$ eligibility trace $\Xi_{m,t} \in \mathbb{R}^{r \times k}$ by
+\begin{equation}
+\label{eq:xi_recurrence}
+\Xi_{m,0} = 0_{r \times k},
+\qquad
+\Xi_{m,t} = \lambda_{m,t} \Xi_{m,t-1} A_{m,t} + z_{m,t} b_{m,t}^\top,
+\qquad
+z_{m,t} = B_{r,m} u_t.
+\end{equation}
+Then:
+\begin{enumerate}
+\item \textbf{Exact affine state decomposition:} For every $t \ge 0$, $H_{m,t} = H_{m,t}^{(0)} + A_{r,m} \Xi_{m,t}$, where $H_{m,t}^{(0)}$ obeys \eqref{eq:right_action_state} with $A_{r,m} = 0$. Consequently, $\frac{\partial H_{m,t}}{\partial (A_{r,m})_{p,j}} = e_p (\Xi_{m,t})_{j,:}$ for all $p \in \{1, \dots, P\}$ and $j \in \{1, \dots, r\}$.
+\item \textbf{Exact BPTT gradient equivalence:} Evaluated at fixed parameters $\{A_{r,m}\}$ over horizon $T$, the online accumulated gradient matches full-horizon BPTT \citep{werbos1990backpropagation} identically:
+\begin{equation}
+\label{eq:exact_grad}
+\nabla_{A_{r,m}}^{\mathrm{BPTT}} \mathcal{L}
+= \sum_{t=1}^T \frac{\partial \ell_t}{\partial A_{r,m}}
+= \sum_{t=1}^T g_{m,t} \big(\Xi_{m,t} q_{m,t}\big)^\top \in \mathbb{R}^{P \times r}.
+\end{equation}
+\item \textbf{Constant memory and matrix-free complexity:} Maintaining $\{\Xi_{m,t}\}_{m=1}^M$ uses $M r k$ scalars of trace memory per layer, independent of $T$, $d_{\mathrm{in}}$, and $P$ (a $P$-fold reduction over row-decoupled RTRL traces of size $M P r k$, and $P^2$-fold over dense RTRL \citep{williams1989learning} of size $M P^2 r k$). Whenever $A_{m,t}$ is diagonal plus rank-one (Table~\ref{tab:right_action_family}), both \eqref{eq:xi_recurrence} and \eqref{eq:exact_grad} execute in $O(M r k + M P r)$ operations per step without materializing any $k \times k$ matrix.
+\end{enumerate}
+\end{theorem}
+
+The algebraic identity in Theorem~\ref{thm:right_action} is elementary (linearity and superposition of the value path; cf.\ fast-weight linearity in \citealp{schlag2021linear}); its practical value is that it holds unchanged for key-side transitions $A_{m,t}$ of arbitrary expressiveness across five current architectures.
+
+\begin{remark}[Scope of Exactness: Fixed Weights, Online Drift, and Depth]
+\label{rem:exactness_scope}
+To avoid conflating distinct claims, we separate four levels of approximation throughout the paper:
+\begin{enumerate}
+  \item \textbf{Fixed-weight gradient equivalence (exact):} When $A_r$ is held fixed across a trajectory, Theorem~\ref{thm:right_action} matches full-horizon single-layer (and top-layer) BPTT identically.
+  \item \textbf{Online optimization:} In live streaming, Adam or SGD updates $A_r$ after each step or chunk using those gradients.
+  \item \textbf{Online weight drift (approximate):} Once $A_r^{(t)}$ changes mid-stream while $H_t$ retains writes made under earlier $A_r^{(s)}$ ($s < t$), the state trajectory departs from a static-parameter rollout (the standard RTRL drift approximation; our code updates $H_t$ online rather than re-materializing $H_t^{(0)} + A_r^{(t)} \Xi_t$).
+  \item \textbf{Cross-layer credit in deep stacks (approximate):} Pure 0-hop RightLoRA truncates temporal paths that cross nonlinear layers (Theorem~\ref{thm:multilayer_bias}); \texttt{RightLoRA-Stitch-}$w$ (Proposition~\ref{prop:stitch_w}) restores exact fixed-weight cross-layer credit within each $w$-token chunk while still omitting upper-layer lags $\Delta_{\mathrm{upper}} \ge w$.
+\end{enumerate}
+\end{remark}
+
+\begin{remark}[Skip Connections, RWKV-7 Bonus, and Log-Stabilized mLSTM]
+\label{rem:skip_mlstm}
+If a layer includes a direct scalar skip $y_{m,t} = H_{m,t} q_{m,t} + c_{m,t} v_{m,t}$ (covering Mamba-2's $D_{\mathrm{skip},m} v_{m,t}$ and RWKV-7's per-head bonus $(\mathbf{r}_{m,t} \odot \tilde{k}_{m,t} \odot \mathbf{r}_{k,m})^\top \mathbf{1}_k \, v_{m,t}$, where bold receptance and bonus vectors $\mathbf{r}_{m,t}, \mathbf{r}_{k,m} \in \mathbb{R}^k$ are distinct from adapter rank $r$), then $y_{m,t} = y_{m,t}^{(0)} + A_{r,m}(\Xi_{m,t} q_{m,t} + c_{m,t} z_{m,t})$, so replacing $\Xi_{m,t} q_{m,t}$ with $\Xi_{m,t} q_{m,t} + c_{m,t} z_{m,t}$ in \eqref{eq:exact_grad} preserves exactness with zero extra trace memory. Likewise, in log-stabilized mLSTM \citep{beck2024xlstm}, the normalizer $n_{m,t} = \tilde{f}_{m,t} n_{m,t-1} + \tilde{i}_{m,t} k_{m,t}$ and stabilizer $\tilde{m}_{m,t}$ depend only on keys and gates, never on $v_{m,t}$. Thus the stabilized query $\tilde{q}_{m,t} := q_{m,t} / \max(|n_{m,t}^\top q_{m,t}|, \exp(-\tilde{m}_{m,t}))$ (\citealp{beck2024xlstm}, Eqs.~77 and~84) is independent of $A_{r,m}$, and Theorem~\ref{thm:right_action} remains exact for any $v_t$-independent floor $\tau_t$ (including both Beck et al.'s $\exp(-\tilde{m}_{m,t})$ and a unit floor $1$).
+\end{remark}
+
+\begin{remark}[Serving and Quantization Deployment Tax]
+\label{rem:serving_tax}
+Deployment cost after adaptation depends on whether the value path is purely linear:
+\begin{enumerate}
+  \item \textbf{Zero serving tax (0.0\% overhead) on linear-value layers:} On GLA, Gated DeltaNet, mLSTM, and RWKV-7 Layer~0 (where no \texttt{v\_first} residual mixing occurs), the adapted value projection $v_t = (W_v + A_r B_r) u_t$ (stacking head weights $W_{0,m}$ into $W_v$) folds directly into $W_v$ at deployment with zero extra FLOPs or memory.
+  \item \textbf{Minimal unmerged side-add ($\approx 0.06\text{--}0.43\%$ FLOPs) on post-activation bypass layers:} On pretrained Mamba-2 (injected after \texttt{conv1d+SiLU}) and RWKV-7 Layers~1+ (injected after \texttt{v\_first} sigmoid mixing), the rank-$r$ bypass cannot be folded into the upstream linear weight. Retaining the unmerged $A_r(B_r u_t)$ side-add costs $2 r (d_{\mathrm{in}} + N)$ FLOPs per layer ($\approx 0.06\text{--}0.43\%$ of full-block inference FLOPs across 0.1B--1.5B at $r=8$, and $0.18\%$ on Mamba-2-1.3B, scaling as $O(r/d_{\mathrm{in}})$), matching standard unmerged INT4/FP8 quantized LoRA serving pipelines where quantized base weights remain untouched. The larger $+1.8\% / {+3.7\%}$ CPU overhead measured in Section~\ref{sec:suite3} reflects active online learning ($\Xi_t$ maintenance and query backward), not frozen inference.
+\end{enumerate}
+\end{remark}
+
+\subsection{Theorem 2: Necessity via Commutant and Krylov Characterization}
+\label{sec:thm2}
+
+Could the same compression survive a non-scalar transition on the value side, as in Mamba-1? It cannot: scalar value-side transitions are \emph{necessary}, as well as sufficient, for exact time-invariant left-factor compression. Consider the general bilateral matrix-state recurrence (dropping head index $m$):
+\begin{equation}
+\label{eq:bilateral_state}
+H_t = \Lambda_t H_{t-1} A_t + (v_t^{(0)} + W z_t) b_t^\top, \qquad H_0 = 0,
+\end{equation}
+where $\Lambda_t \in \mathbb{R}^{P \times P}$ acts on the left (value) side, $A_t \in \mathbb{R}^{k \times k}$ acts on the right (key) side, and $W \in \mathbb{R}^{P \times r}$ is the plastic value factor ($W = A_r$). Write $H_t^{\mathrm{lin}}(W) := H_t(W) - H_t(0)$ for the linear response to $W$.
+
+\begin{theorem}[Necessity via Commutant and Krylov Characterization]
+\label{thm:commutant}
+Let $P \ge 2$, $r \ge 1$, and $k \ge 1$, and consider \eqref{eq:bilateral_state} with $\Lambda_t, A_t, z_t, b_t$ independent of $W$.
+\begin{enumerate}
+\item \textbf{Exact gradient factorization (commutant iff):} There exists a sequence of traces $\{\Xi_t\}_{t=1}^T \subset \mathbb{R}^{r \times k}$ (independent of $W$) such that $\frac{\partial H_t}{\partial W_{p,j}} = e_p (\Xi_t)_{j,:}$ for all $p \in \{1,\dots,P\}$, $j \in \{1,\dots,r\}$, and all inputs $\{z_s, b_s, A_s\}_{s=1}^t$ \emph{if and only if} every left transition is scalar:
+\begin{equation}
+\label{eq:scalar_iff}
+\Lambda_t = \lambda_t I_P \quad \text{for some } \lambda_t \in \mathbb{R}, \qquad \forall t \ge 2.
+\end{equation}
+Equivalently, viewing $W \in \mathbb{R}^{P \times P}$ as an arbitrary endomorphism, $\Lambda_t W = W \tilde{\Lambda}_t$ holds for all $W$ (for a $W$-independent $\tilde{\Lambda}_t$) iff $\Lambda_t$ lies in the center $\mathbb{R} \cdot I_P$ of $\mathbb{R}^{P \times P}$.
+\item \textbf{Generic fixed-$W$ subspace obstruction and Krylov rank growth:} Fix $1 \le r < P$. If $\Lambda_2 \notin \mathbb{R} \cdot I_P$, the set of full-column-rank matrices $W \in \mathbb{R}^{P \times r}$ admitting \emph{any} factorization $H_2^{\mathrm{lin}}(W) = W \Xi_2(W)$ for all inputs $(z_1, b_1)$ is contained in a proper Zariski-closed subset of $\mathbb{R}^{P \times r}$ of Lebesgue measure zero. Under a time-invariant diagonal left transition $\Lambda = \mathrm{diag}(\mu_1, \dots, \mu_P)$ with $G$ distinct diagonal values partitioning $\{1,\dots,P\}$ into blocks $I_1,\dots,I_G$ (e.g., $G = P$ in Griffin RG-LRU or per-state slices of Mamba-1), any exact time-invariant left-factor representation $H_t^{\mathrm{lin}}(W) = \widetilde{W} \widetilde{\Xi}_t$ for generic $W$ requires at least $\sum_{g=1}^G \min(|I_g|, r)$ left columns (which equals $\min(P, G r)$ for uniform blocks $|I_g| = P/G$, and equals $P$ whenever $G = P$ or $\max_g |I_g| \le r$) and at least $G k$ reachable trace dimensions per input coordinate across write keys spanning $\mathbb{R}^k$; exact sensitivity tracking across all $P r$ entries of $W$ is achieved in $O(M G r k)$ trace scalars via $G$ block traces per head, eliminating factor-$P$ compression whenever $G = P$.
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:commutant} partitions linear-time sequence models: right-action models ($G = 1$ per head, Table~\ref{tab:right_action_family}) achieve exact $O(M r k)$ compression regardless of how expressive $A_t$ is, whereas per-channel left-diagonal or Hadamard models ($G = P$, Mamba-1 and Griffin) cannot compress across $P$ without rank growth or bias. When $k = 1$, $A_t = 1$, and $\Lambda_t$ has $G$ distinct time-invariant decays, the factor $G$ matches the per-time-constant trace multiplier of K-prop \citep{liu2026kprop}, which stores $O(G N^2)$ synaptic traces per layer. Note also why freezing $B_r$ is required for $O(M r k)$ compression: mutating $B_r$ online invalidates past projections $z_\tau = B_r u_\tau$ embedded inside $\Xi_t$, forcing either biased $d=0$ updates for $B_r$ or an uncompressed $O(M d_{\mathrm{in}} k)$ input trace ($d_{\mathrm{in}}/r\times$ larger RAM; Section~\ref{sec:ablations}).
+
+\subsection{Theorem 3: Multi-Layer Hop Complexity and Analytic Bias Bounds}
+\label{sec:thm3}
+
+Real language models stack $L \ge 2$ recurrent blocks separated by pointwise nonlinearities (SiLU gates, RMSNorm \citep{zhang2019root}, GELU/SwiGLU MLPs) and residual connections. We summarize what survives depth here and defer the full formal constants and bounds of Parts~(b)--(c) to Appendix~\ref{app:proof_thm3}.
+
+\begin{theorem}[Multi-Layer Hop Complexity and Analytic Bias Bounds]
+\label{thm:multilayer_bias}
+Consider a deep causal stack of $L$ right-action layers ($\ell = 1, \dots, L$), each with $M_\ell$ heads, value width $N_\ell = M_\ell P_\ell$, key dimension $k_\ell$, and LoRA-FA value adapters $A_{r,m}^{(\ell)} \in \mathbb{R}^{P_\ell \times r}$ with 0-hop traces $\Xi_{m,t}^{(\ell)} \in \mathbb{R}^{r \times k_\ell}$.
+\begin{enumerate}
+\item[(a)] \textbf{Exact 1-hop cross-layer factorization under linear mixing:} If the inter-layer map from layer $\ell$'s readouts to layer $(\ell+1)$'s head-$m'$ value vector is affine with time-invariant matrices $U_{m',m} \in \mathbb{R}^{P_{\ell+1} \times P_\ell}$, $v_{m',t}^{(\ell+1)} = \sum_{m=1}^{M_\ell} U_{m',m} y_{m,t}^{(\ell)} + \tilde{v}_{m',t}^{(\ell+1)}$ (with $\tilde{v}_{m',t}^{(\ell+1)}$ and layer $(\ell+1)$'s key/gate variables independent of $A_r^{(\ell)}$), then the 1-hop trace $\Psi_{m',m,t} \in \mathbb{R}^{r \times k_{\ell+1}}$ defined by $\Psi_{m',m,0} = 0$ and
+\begin{equation}
+\label{eq:psi_1hop}
+\Psi_{m',m,t} = \lambda_{m',t}^{(\ell+1)} \Psi_{m',m,t-1} A_{m',t}^{(\ell+1)} + \big(\Xi_{m,t}^{(\ell)} q_{m,t}^{(\ell)}\big)\big(b_{m',t}^{(\ell+1)}\big)^\top
+\end{equation}
+yields the exact 1-hop gradient contribution
+\begin{equation}
+\label{eq:grad_1hop}
+\frac{\partial \ell_t}{\partial A_{r,m}^{(\ell)}}\bigg|_{\mathrm{1\text{-}hop}}
+= \sum_{m'=1}^{M_{\ell+1}} \big(U_{m',m}^\top g_{m',t}^{(\ell+1)}\big)\big(\Psi_{m',m,t} q_{m',t}^{(\ell+1)}\big)^\top,
+\end{equation}
+using $M_{\ell+1} M_\ell r k_{\ell+1}$ trace scalars (a $P_\ell P_{\ell+1}$-fold reduction over uncompressed cross-layer RTRL; cf.\ \citealp{williams1989learning,millidge2025generalising}).
+
+\item[(b)] \textbf{Restricted representation lower bound and row-compression loss under pointwise nonlinearities:} \emph{Restricted to static weight-polynomial combinations of causal path kernels} (and not ruling out general weight-absorbing representations), the path-sum expansion of $\partial H_{m,t}^{(h+1)} / \partial \theta$ (for a scalar plastic parameter $\theta$ in layer 1) across $h \ge 2$ hops through $C^1$ non-affine pointwise nonlinearities $\phi$ and generic full-rank weights $W^{(s+1)} \in \mathbb{R}^{N \times N}$ uses $O(M N^{h-1})$ kernels (tight within that static-monomial class, whereas standard weight-absorbing RTRL uses polynomial $O(N k |\theta|)$ memory). Even with weight absorption, exact time-invariant left-factor compression with $O(\prod_{s=2}^{h+1} M_s)$ state holds for generic full-rank head maps iff each head-block Jacobian family $\{J_{m,t}^{(s)}\}_t$ lies in a one-dimensional subspace $\mathbb{R} \cdot J_m^{(s)}$ (which for pointwise $\phi$ across trajectories containing uniform states forces $J_{m,t}^{(s)} \in \mathbb{R} \cdot I_{P_s}$ and $\phi$ affine); non-affine pointwise $\phi$ loses the $P_\ell$ row compression at the first nonlinear hop ($O(M_{\ell+1} M_\ell P_\ell r k_{\ell+1})$ full-layer, or $O(M_{\ell+1} P_\ell r k_{\ell+1})$ per source head $m$) and all row compression from the second hop onward, reverting to the $O(N k |\theta|)$ full-Jacobian scaling of weight-absorbing RTRL.
+
+\item[(c)] \textbf{Exact 0-hop error identity and analytic Lipschitz bounds:} In any $L$-layer causal stack of right-action blocks (with arbitrary nonlinear MLPs and norms between layers), within-layer factorization $y_{m,s}^{(\ell)} = y_{m,s}^{(\ell,0)} + A_{r,m}^{(\ell)}(\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})$ stays exact at every layer $\ell$. Writing $\tilde{g}_{m,s}^{(\ell)} := \sum_{t=s}^T \frac{d \ell_t}{d y_{m,s}^{(\ell)}}$ for the full BPTT adjoint and $g_{m,s}^{(\ell)} := \frac{\partial \ell_s}{\partial y_{m,s}^{(\ell)}}$ for the spatial adjoint, the 0-hop gradient error is identically
+\begin{equation}
+\label{eq:0hop_exact_gap}
+\nabla_{A_{r,m}^{(\ell)}}^{\mathrm{BPTT}} \mathcal{L} - \nabla_{A_{r,m}^{(\ell)}}^{\mathrm{0\text{-}hop}} \mathcal{L}
+= \sum_{s=1}^T \big(\tilde{g}_{m,s}^{(\ell)} - g_{m,s}^{(\ell)}\big)\big(\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)}\big)^\top.
+\end{equation}
+At the top layer $\ell = L$, $\tilde{g}_{m,s}^{(L)} = g_{m,s}^{(L)}$ and the error is zero. Under operator contraction $|\lambda_t|\|A_t\|_2 \le \bar{\rho} < 1$ and bounded Jacobians, both key/gate parameter dependence (via running sensitivity-error bound $\varepsilon_t = \rho_t \varepsilon_{t-1} + \eta_t$ with contraction $\rho_t = |\lambda_t|\|A_t\|_2$ and instantaneous gate-sensitivity norm $\eta_t$) and the idealized 2-layer memoryless cross-layer adjoint gap $\|\tilde{g}_{m,s}^{(1)} - g_{m,s}^{(1)}\|_2$ admit uniform horizon-independent per-step bounds (full equations \eqref{eq:gate_bias_bound}--\eqref{eq:cross_layer_bound} in Appendix~\ref{app:proof_thm3}; finite-tap pre-mixer convolutions or token-shifts add an $O(\text{taps})$ term, and the constants are analytic rather than numerically evaluated on the tested models).
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Why 0-Hop $\Xi_t$ Is a Practical Operating Point for Deep Stacks]
+\label{rem:bias_context}
+The running bound $\varepsilon_t = \rho_t \varepsilon_{t-1} + \eta_t$ mirrors the running scalar error recursion of SK-RTRL \citep{yi2026skrtrl} (contracting geometrically when $\bar{\rho} < 1$), except that here the value path is exact ($\eta_t = 0$ when gates and keys are independent of $\theta$). In deep nonlinear blocks with SiLU gates, RMSNorm, and MLPs, Theorem~\ref{thm:multilayer_bias}(b) explains why exact cross-layer traces lose row compression, while \eqref{eq:0hop_exact_gap} explains why 0-hop $\Xi_t^{(\ell)}$ (generalizing diagonal 0-hop online LRU of \citealt{zucchet2023online} to right-action LoRA-FA) retains exact within-layer credit over the full stream (with cross-layer credit truncated at 0 hops) at $O(L M r k)$ memory and recovers the past-write credit that immediate $d=0$ updates omit \citep{shalevmerin2026immediate}.
+\end{remark}
+
+\subsection{RightLoRA-Stitch-\texorpdfstring{$w$}{w}: Locally Bridging the 0-Hop Barrier}
+\label{sec:stitch_w}
+
+Pure 0-hop truncation drops all cross-layer temporal credit. Detaching the chunk entry state $H_{m, t_{0,c}}^{(\ell)}$ (as in TBPTT-$w$) severs all credit for writes made before $t_{0,c}$, whereas adding $A_{r,m}^{(\ell)} \Xi_{m, t_{0,c}}^{(\ell)}$ directly would double-count the adapter in the forward pass. Instead, a straight-through stop-gradient identity $\operatorname{sg}(\cdot)$ (identity forward, zero gradient backward) leaves the forward state unchanged while re-attaching the exact pre-boundary sensitivity to standard autograd inside each $w$-token chunk.
+
+\begin{proposition}[RightLoRA-Stitch-$w$: Boundary-Stitched Adjoint-Eligibility Transport]
+\label{prop:stitch_w}
+Consider an $L$-layer causal stack of right-action blocks (Definition~\ref{def:right_action}) partitioned into contiguous chunks $\mathcal{I}_c = \{t_{0,c} + 1, \dots, t_{1,c}\}$ of length $1 \le |\mathcal{I}_c| \le w$ with fixed maximum window $w \ge 1$ ($O(w)$ activation memory, $O(1)$ in $T$; right-aligned partitions allow a shorter leading chunk $|\mathcal{I}_1| = T \bmod w$ when $w \nmid T$). At each chunk boundary $t_{0,c}$ and each layer $\ell \in \{1, \dots, L\}$, head $m \in \{1, \dots, M_\ell\}$, form the stitched chunk-entry state via stop-gradient $\operatorname{sg}(\cdot)$ (identity forward, zero gradient backward):
+\begin{equation}
+\label{eq:stitch_init}
+H_{m, t_{0,c}}^{(\ell),\mathrm{init}}
+= \operatorname{sg}\!\big(H_{m, t_{0,c}}^{(\ell)}\big)
+  + \big(A_{r,m}^{(\ell)} - \operatorname{sg}(A_{r,m}^{(\ell)})\big)\operatorname{sg}\!\big(\Xi_{m, t_{0,c}}^{(\ell)}\big),
+\end{equation}
+differentiate the chunk loss over $\mathcal{I}_c$ with respect to $\{A_{r,m}^{(\ell)}\}$ using standard autograd, and advance $\Xi_{m,t}^{(\ell)}$ strictly under \texttt{no\_grad} via \eqref{eq:xi_recurrence}. Evaluated at fixed $\{A_{r,m}^{(\ell)}\}$ across the causal stack:
+\begin{enumerate}
+  \item \textbf{Zero forward perturbation and exact boundary Jacobian:} The forward state is unchanged ($H_{m, t_{0,c}}^{(\ell),\mathrm{init}} = H_{m, t_{0,c}}^{(\ell)}$), while autograd carries the exact partial sensitivity $\partial H_{m, t_{0,c}}^{(\ell),\mathrm{init}} / \partial (A_{r,m}^{(\ell)})_{p,j} = e_p (\Xi_{m, t_{0,c}}^{(\ell)})_{j,:}$ into $\mathcal{I}_c$.
+  \item \textbf{Zero-double-counting gradient decomposition:} Because autograd differentiates pre-boundary writes exclusively through $H_{m, t_{0,c}}^{(\ell),\mathrm{init}}$ and intra-chunk writes exclusively through the chunk body, summing across all chunks splits the fixed-weight gradient into three disjoint causal path groups with zero double-counting:
+  \begin{equation}
+  \label{eq:stitch_decomp}
+  g_{\text{Stitch-}w, m}^{(\ell)}
+  = g_{\text{TBPTT-}w, m}^{(\ell)}
+    + \big(g_{\text{0-hop}, m}^{(\ell)} - g_{\text{overlap}, m}^{(\ell)}\big)
+    + g_{\text{bridge}, m}^{(\ell)}(w),
+  \end{equation}
+  where $g_{\text{overlap}, m}^{(\ell)}$ is the intra-chunk, intra-layer term already inside $g_{\text{TBPTT-}w, m}^{(\ell)}$ (counted strictly once), and $g_{\text{bridge}, m}^{(\ell)}(w)$ is the cross-boundary adjoint-transport term: past writes stored in layer $\ell$ over $[1, t_{0,c}]$ (unbounded lag) and read out inside $\mathcal{I}_c$ receive exact nonlinear cross-layer adjoints across arbitrary upper-layer hops within $\mathcal{I}_c$.
+  \item \textbf{Exact endpoint reductions:} Setting $w = 1$ recovers 0-hop RightLoRA identically ($g_{\text{Stitch-}1, m}^{(\ell)} = g_{\text{0-hop}, m}^{(\ell)}$), while setting $w = T$ recovers exact Full BPTT identically ($g_{\text{Stitch-}T, m}^{(\ell)} = \nabla_{A_{r,m}^{(\ell)}}^{\mathrm{BPTT}} \mathcal{L}$).
+  \item \textbf{Explicit boundary condition:} Relative to exact Full BPTT, \texttt{Stitch-}$w$ omits only causal paths that leave layer $\ell$ at readout step $s \le t_{1,c}$ and persist across the chunk boundary $t_{1,c}$ until loss step $t > t_{1,c}$ inside an upper-layer state $H^{(\ell')}$ ($\ell' > \ell$) or a detached finite-tap buffer (upper-layer pre-mixer \texttt{conv1d}/\texttt{time\_shift}, or same-layer post-mixer FFN \texttt{time\_shift} in RWKV-7). Defining the upper-layer storage lag $\Delta_{\mathrm{upper}} := t - s$, any path with $\Delta_{\mathrm{upper}} \ge w$ necessarily crosses at least one chunk boundary and is omitted.
+\end{enumerate}
+\end{proposition}
+
+Numerically, on a 4-layer nonlinear Mamba-2 stack in fp64 ($r=3, \alpha_{\mathrm{LoRA}}=3.0$), $w = 1$ matches 0-hop RightLoRA to $2.862\times 10^{-15}$ max relative $L_2$ error and $w = T$ matches Full BPTT to $0.000\times 10^{0}$ (and for non-unit scale $\alpha_{\mathrm{LoRA}} = 7.5 \ne r$, $1.976\times 10^{-15}$ at $w=1$ and $0.000\times 10^{0}$ at $w=T$, with zero forward loss perturbation). Structurally, because \eqref{eq:stitch_init} touches only the chunk entry tensor $H_{m, t_{0,c}}^{(\ell),\mathrm{init}}$ (paired with the companion \texttt{no\_grad} forward $\Xi_t$ scan, leaving pre-mixer \texttt{conv1d} boundaries unstitched), \texttt{RightLoRA-Stitch-}$w$ is API-compatible with any differentiable chunkwise scan kernel whose backward pass exposes $\partial \mathcal{L} / \partial H_{m, t_{0,c}}^{(\ell),\mathrm{init}}$ (such as \texttt{mamba-ssm} or \texttt{flash-linear-attention} Triton kernels supporting \texttt{initial\_state} gradients). We benchmark \texttt{Stitch-}$w$ in vectorized PyTorch only and do not evaluate third-party Triton kernels in this paper.
+
+\subsection{Theorem 4: Exact Lazy Event-Driven Trace Skipping}
+\label{sec:thm4}
+
+In sparse telemetry, masked streams, or sparse-write regimes, idle intervals collapse into a closed-form matrix-free jump because $\Xi_{m,t}$ obeys a linear right-action recurrence.
+
+\begin{theorem}[Exact Lazy Event-Driven Trace Skipping]
+\label{thm:lazy_skip}
+Consider a right-action head under Theorem~\ref{thm:right_action} with stationary idle decay $\gamma \in (0, 1]^k$ on the key side (Mamba-2/SSD via $\gamma = \alpha \mathbf{1}_k$, GLA via $\gamma \in (0, 1]^k$). Let $\mathcal{T}_{\mathrm{act}} = \{t_1 < \dots < t_K\} \subseteq \{1, \dots, T\}$ be active timestamps ($\rho_{\mathrm{act}} := K / T$) such that on every idle step $\tau \notin \mathcal{T}_{\mathrm{act}}$, $z_\tau b_\tau^\top = 0$, $g_\tau = 0$ or $q_\tau = 0$, and $\lambda_\tau A_\tau = \mathrm{diag}(\gamma)$. Initialize $\Xi_{t_0}^{\mathrm{lazy}} = 0$ ($t_0 = 0$) and update only at active timestamps $j = 1, \dots, K$:
+\begin{equation}
+\label{eq:lazy_jump}
+\Xi_{t_j}^{\mathrm{lazy}}
+= \lambda_{t_j} \Xi_{t_{j-1}}^{\mathrm{lazy}} \mathrm{diag}\!\big(\gamma^{\odot (t_j - t_{j-1} - 1)}\big) A_{t_j}
+  + z_{t_j} b_{t_j}^\top,
+\end{equation}
+which simplifies for stationary Mamba-2 ($\alpha^{t_j - t_{j-1}} \Xi_{t_{j-1}}^{\mathrm{lazy}} + z_{t_j} b_{t_j}^\top$) and GLA ($\Xi_{t_{j-1}}^{\mathrm{lazy}} \odot (\mathbf{1}_r (\gamma^{\odot (t_j - t_{j-1})})^\top) + z_{t_j} b_{t_j}^\top$). Then $\Xi_{t_j}^{\mathrm{lazy}} = \Xi_{t_j}$ identically at every active event, $\sum_{j=1}^K g_{t_j} (\Xi_{t_j}^{\mathrm{lazy}} q_{t_j})^\top = \nabla_{A_r}^{\mathrm{BPTT}} \mathcal{L}$, and total trace-plus-gradient work is $O(\rho_{\mathrm{act}} T (M r k + M P r))$ at $O(M r k)$ memory (plus one integer timestamp per head).
+\end{theorem}
+
+\begin{remark}[Selective Active Events and Numerical Stability]
+\label{rem:lazy_selective}
+Equation~\eqref{eq:lazy_jump} permits selective transitions $(\lambda_{t_j}, A_{t_j})$ at active timestamps $t_j$, covering Gated DeltaNet when idle steps set $\beta_\tau = 0$ (which zeroes both rank-1 erasure and writes) and RWKV-7 when idle steps set $a_\tau = 0$ (which zeroes rank-1 erasure) together with $z_\tau = 0$ (masked input $u_\tau = 0$) or $\tilde{k}_\tau = 0$ (which zeroes writes) under constant idle decays, since standard keys $\hat{k}_\tau, \hat{\kappa}_\tau$ are unit-normalized. Because $\gamma_c \in (0, 1]$, $\gamma_c^{\Delta t} = \exp(\Delta t \log \gamma_c) \in [0, 1]$ never overflows for arbitrarily long idle gaps $\Delta t$.
+\end{remark}
+
+\subsection{Chunkwise-Parallel GPU Execution and Memory Scaling}
+\label{sec:gpu_chunkwise}
+
+Because $\Xi_{m,t} \in \mathbb{R}^{r \times k}$ obeys the same linear right-action recurrence as $H_{m,t} \in \mathbb{R}^{P \times k}$ (with row dimension $r \ll P$ and input $z_t$ replacing $v_{m,t}$), chunkwise-parallel SSD \citep{dao2024transformers}, FlashLinearAttention \citep{yang2024gated}, and its WY/UT Householder algorithms \citep{yang2024parallelizing,yang2024gateddeltanet} can be reused to parallelize intra-chunk $\Xi_{m,t}$ scans via batched matrix multiplications; because RightLoRA updates $\Xi_{m,t}$ strictly forward without storing a cross-chunk BPTT tape, stepping across chunk boundaries of size $C$ stays $O(1)$ in $T$. Within each chunk (holding $A_r$ fixed over $C$ tokens, i.e., piecewise-constant updates matching gradient accumulation), intra-chunk readouts $\phi_{m,t} = \Xi_{m,t} q_{m,t}$ decompose into an inter-chunk state term from the incoming $\Xi_{m,\text{prev}}$ plus an intra-chunk lower-triangular matmul on $z_t$, reusing the forward key-side transitions so trace FLOPs scale as $r/P$ ($12.5\%$ for $P=64, r=8$). Across deep stacks, each chunk runs a local 0-hop spatial backward pass (requiring no $O(T)$ cross-chunk activation tape) and accumulates $\sum_{t \in \text{chunk}} g_{m,t} \phi_{m,t}^\top$ into $A_{r,m}.\text{grad}$.
+
+We implement and benchmark this exact chunkwise-parallel $\Xi_t$ scan for Mamba-2 SSD and Gated DeltaNet UT/WY on an AMD Radeon RX 7900 XTX GPU in Sections~\ref{sec:suite1} and~\ref{sec:gpu_1b_live} using vectorized PyTorch chunkwise matmuls (custom fused Triton kernels remain future work). Analytically (Table~\ref{tab:suite1_speed_ram}, bottom), persistent online states remain small even at 7B scale ($r=8$): 32-layer RWKV-7-7B (model width $D=4096$, $M=64, P=64, k=64$) requires $2.00\,\text{MiB}$ (fp16) / $4.00\,\text{MiB}$ (fp32) for $\Xi_t$ traces and $16.00\,\text{MiB}$ (fp16) total persistent state (excluding single-step spatial backward activations), versus $449.0\,\text{MiB}$ for analytic chunk-64 TBPTT-$w128$, $14.03\,\text{GiB}$ at $T=4\text{k}$, and $449.0\,\text{GiB}$ at $T=128\text{k}$ ($28{,}736\times$). Mamba-2-2.7B requires $10.00\,\text{MiB}$ (fp16) trace RAM, and Gated DeltaNet-340M ($P=256$) requires $0.28\,\text{MiB}$.
+
+% ==============================================================================
+\section{Exactness, Kernel Throughput, and Memory Scaling}
+\label{sec:suite1}
+% ==============================================================================
+
+Before running any benchmark, we SHA-256-locked the six core package files and verified 7/7 exactness unit tests (Appendix~\ref{app:protocol}, Table~\ref{tab:protocol_and_lrs} records both the pre-rename \texttt{ralora} digests logged during Sections~\ref{sec:suite2}--\ref{sec:english_1b} and the post-rename \texttt{rightlora} digests following the mLSTM-only stabilization fix and zero-math package rename). This section evaluates held-out test seeds 51001--51010 ($n=10$; $n=5$ for GPU exactness) across CPU microkernels, live RAM, and vectorized GPU chunkwise scans (Tables~\ref{tab:suite1_exactness}, \ref{tab:suite1_speed_ram}, and~\ref{tab:scale1b_gpu_chunk}).
+
+\paragraph{Single-layer machine-precision exactness and stabilized Beck Eq.~(77) mLSTM.}
+Across five right-action cell families (Mamba-2 SSD, GLA, Gated DeltaNet, RWKV-7, mLSTM), horizons $T \in \{200, 1000, 4000\}$, dense and final-step losses, and fp64/fp32 ($n=10$, 600 runs), RightLoRA matches PyTorch autograd BPTT to $3.40\times 10^{-16}\text{--}2.89\times 10^{-15}$ max relative $L_2$ error in fp64 ($\le 2.06\times 10^{-15}$ at $T=4000$, below our $10^{-12}$ gate; $\min\cos = 1.000000000$ across all 300 fp64 runs) and $1.86\times 10^{-7}\text{--}1.65\times 10^{-6}$ in fp32 (gate $< 10^{-5}$). Immediate $d=0$ gradients average $+0.187\text{--}{+0.547}$ cosine on dense losses and $+0.032\text{--}{+0.362}$ on final-step losses ($+0.133\text{--}{+0.362}$ at $T=4000$).
+
+Our \texttt{mlstm\_xlstm} cell implements \citet{beck2024xlstm} Sec.~2.3 sigmoid forget gates ($\log f_t = \log\sigma(\cdot) < 0$) and exponential input gates (parameterized with bounded $\log i_t = -2\sigma(\cdot) \in (-2, 0)$ in our benchmark), together with Appendix~A.3 Eq.~(77)'s stabilized denominator $\max(|n_t^\top q_t|, \exp(-\tilde{m}_t))$. Across all $n=10$ seeds and $T \in \{200, 1000, 4000\}$, global $\min \tilde{i}_t = \min \exp(\log i_t - \tilde{m}_t) = 0.2785$ (zero underflow), the Eq.~(77) floor is active on $45.0\%$ of steps at $T=4000$, and stabilization invariance vs.\ unstabilized mLSTM holds to $6.66\times 10^{-16}$ (output) and $8.18\times 10^{-16}$ (gradient) in fp64. At $T=4000$, mLSTM matches BPTT to $3.64\times 10^{-16}$ (fp64 dense), $1.79\times 10^{-15}$ (fp64 final), and $1.94\times 10^{-7}$ (fp32 dense), with active $d=0$ cosines $0.447 / 0.237$. An independent standalone 120-run cross-check across $T \in \{64, 512, 4000\}$ with $\log f_t \in [-0.35, -0.02]$ (Appendix Table~\ref{tab:r1_controls}) likewise confirms zero underflow ($\min\tilde{i}_t = 0.1686$), invariance to $4.49\times 10^{-16}$ (output) / $7.04\times 10^{-16}$ (gradient), and exactness $\le 1.28\times 10^{-15}$ (fp64) / $\le 8.27\times 10^{-7}$ (fp32).
+
+\paragraph{Stacked 2L and 4L alignment ($T=200$, fp64).}
+On 2-layer linear value-path stacks, both the top layer ($6.47\times 10^{-16}\text{--}7.78\times 10^{-16}$) and the exact 1-hop trace $\Psi_t$ (L1: $7.30\times 10^{-16}\text{--}9.54\times 10^{-16}$; mLSTM $7.33\times 10^{-16}$) verify Theorem~\ref{thm:multilayer_bias}(a) to machine precision. On 2-layer and 4-layer nonlinear blocks (Pre-RMSNorm, SiLU gate, GELU MLP, residual stream; Appendix Table~\ref{tab:suite1_exactness}), the top layer stays exact across all five families ($4.42\times 10^{-16}\text{--}8.51\times 10^{-16}$; 4L top $4.78\times 10^{-16}\text{--}8.12\times 10^{-16}$), while 4L 0-hop $\Xi_t$ maintains positive L1/L3 cosines of $0.715/0.929$ (GDN), $0.764/0.930$ (RWKV-7), $0.701/0.920$ (Mamba-2), $0.766/0.939$ (GLA), and $0.768/0.923$ (mLSTM, vs.\ $d=0$ L1 $0.321$).
+
+\paragraph{Batch-1 CPU AVX2 microkernels and lazy skipping.}
+On single-thread batch-1 CPU ($D=256, M=8, P=32, k=64, r=8$, fp32; Table~\ref{tab:suite1_speed_ram}), end-to-end single-layer online streaming at $T=4096$ beats Full BPTT by $3.26\times$ on Mamba-2, $3.30\times$ on GLA, $2.74\times$ on Gated DeltaNet, and $1.64\times$ on RWKV-7 (though on RWKV-7, RightLoRA at $255.7\,\mu\text{s}$ is $11\%$ slower than TBPTT-$w16$ at $229.9\,\mu\text{s}$). Isolating the trace scan at $T=1024$, our C++17 AVX2 microkernels run in $0.33\text{--}0.63\,\mu\text{s/step}$ ($68.2\text{--}80.9\times$ faster than an unfused PyTorch eager loop, which is dispatch-bound at $26.94\,\mu\text{s}$ on Mamba-2). On a synthetic stream with Mamba-2-130M dimensions ($M=24, k=128, r=8, T=4096$), exact lazy skipping (Theorem~\ref{thm:lazy_skip}) lowers C++ latency linearly with active fraction from $1.64\,\mu\text{s/step}$ (dense) to $0.44\,\mu\text{s}$ at 25\%, $0.18\,\mu\text{s}$ at 10\%, and $0.09\,\mu\text{s}$ at 5\% ($18.19\times$, fp32 readout rel.\ err.\ $4.10\times 10^{-7}$).
+
+\paragraph{Live CPU runtime memory scaling.}
+For the four 130M--7B configurations in Table~\ref{tab:suite1_speed_ram} (bottom), analytic persistent state sizes match live NumPy/PyTorch array-allocation checks identically (excluding single-step spatial backward activations, which we measure live in Section~\ref{sec:suite3}). On a 2-layer Gated DeltaNet LM ($D=128, M=4, P=32, k=32, r=8$, fp32) across $T \in \{256, 1024, 4096\}$, RightLoRA keeps process memory growth under $0.3\,\text{MiB}$ (Windows resident set size [RSS] delta stays at $0.00\,\text{MiB}$ vs.\ $0.63 \to 2.18\,\text{MiB}$ for TBPTT-$w16$ and $9.40 \to 61.34 \to 320.24\,\text{MiB}$ for Full BPTT), while Python \texttt{tracemalloc} peak grows by $\approx 60\,\text{B/step}$ ($55.3 \to 286.9\,\text{KiB}$ vs.\ $5.04\,\text{MiB}$ for Full BPTT).
+
+\paragraph{Vectorized chunkwise-parallel GPU exactness and 7B-shape VRAM scaling (AMD RX 7900 XTX).}
+To validate Section~\ref{sec:gpu_chunkwise} on GPU hardware, we benchmark vectorized PyTorch chunkwise-parallel $\Xi_t$ scans (Mamba-2 SSD and Gated DeltaNet UT/WY; not custom fused Triton kernels) on an AMD Radeon RX 7900 XTX ($23.98\,\text{GiB}$ VRAM, capped at $0.95\times = 22.78\,\text{GiB}$ via \texttt{set\_per\_process\_memory\_fraction} to prevent host-RAM spill, ROCm 7.2.1 + PyTorch 2.9.1; Table~\ref{tab:scale1b_gpu_chunk}, bottom, and Figure~\ref{fig:scale1b_gpu}D). Across $n=5$ seeds, $T \in \{256, 1024, 4096\}$, and $C \in \{32, 64, 128\}$ ($A_r$ held fixed within each chunk and initialized entry-wise from $\mathcal{N}(0, \sigma_A^2)$ with $\sigma_A=0.05$), chunkwise GPU gradients match both sequential RightLoRA and PyTorch autograd BPTT to $\le 2.40\times 10^{-15}$ (fp64) and $\le 1.14\times 10^{-6}$ (fp32). On single-layer GPU streams, pure-$\Xi_t$ throughput reaches $614{,}586\,\text{tok/s}$ at $C=128$ (Mamba-2 1.3B shape; $380{,}982\,\text{tok/s}$ GDN WY 130M), and single-layer end-to-end Mamba-2-130M ($C=64, T=16{,}384$) reaches $203{,}058\,\text{tok/s}$ ($28.3\times$ vs.\ our sequential GPU loop, $2.97\times$ vs.\ Full BPTT; compared with $5{,}746\,\text{tok/s}$ across 24 layers below). On batch-1 single-thread CPU ($T=4096$), C++ AVX2 ($0.36\text{--}0.53\,\mu\text{s/tok}$) stays $53\text{--}98\times$ faster than chunkwise PyTorch ($18.94\text{--}51.65\,\mu\text{s/tok}$).
+
+Across full multi-layer synthetic shape benchmarks ($T=512\text{--}16{,}384, C=64$, fp32; measuring scan and adapter activations/traces only, excluding frozen backbone weights; Table~\ref{tab:scale1b_gpu_chunk}), chunkwise RightLoRA holds flat VRAM while Full BPTT scales linearly to out-of-memory (OOM). At 24L 130M-shape, RightLoRA uses $98.6 / 101.2\,\text{MiB}$ flat vs.\ $9.14 / 18.12\,\text{GiB}$ Full BPTT at $T=16{,}384$ ($95\times / 183\times$ less VRAM, $2.29\times / 2.28\times$ faster). At 48L 1.3B-shape ($217.3 / 224.3\,\text{MiB}$ flat) and 64L 7B-shape ($D=4096, M=64, P=64, k=128$; $262.8 / 269.8\,\text{MiB}$ flat activations/traces at $3{,}358 / 2{,}138\,\text{tok/s}$, $19.7\times / 17.2\times$ faster than our 64L sequential GPU loop timed at $T=512$), Full BPTT hits physical OOM ($>22.78\,\text{GiB}$) at both $T=8{,}192$ and $T=16{,}384$.
+
+\input{tables/tab4_suite1_speed_ram}
+
+% ==============================================================================
+\section{Controlled 10-Seed Streaming Benchmarks and Ablations}
+\label{sec:suite2}
+% ==============================================================================
+
+\paragraph{Experimental protocol.}
+All models in this section use nonlinear blocks (Pre-RMSNorm, right-action mixer, SiLU output gate, GELU MLP with $2\times$ expansion, and residual stream; $L=2, D=64, M=4, P=16, k=16, r=8$ unless swept). End-to-end benchmarks cover four families on MQAR-Shift, three on CodeLM-Shift and real files, two on ablations, and four pretrained checkpoints in Section~\ref{sec:suite3}; mLSTM is verified for exactness only. Each backbone is pretrained on a base distribution and frozen so only the rank-$r$ value adapters ($A_r$, 1,024 trainable parameters at $L=2$) adapt online in one pass. Per-arm learning rates (LRs; Adam, \citealp{kingma2015adam}, except SGD variants in the Section~\ref{sec:ablations} optimizer ablation) are tuned independently on dev seeds 35001--35002 (Table~\ref{tab:protocol_and_lrs}); held-out seeds 51001--51010 ($n=10$; $n=5$ for $L=4,6$) are evaluated once. We report Student-$t$ 95\% confidence intervals (CIs; \citealp{student1908probable}) (clipped to $[0, 100]\%$ for accuracies), paired $t$-tests, Wilcoxon signed-rank tests \citep{wilcoxon1945individual}, and Holm-Bonferroni corrections \citep{holm1979simple} (written $p_{\text{Holm}}$ for paired-$t$ and $p_{w,\text{Holm}}$ for Wilcoxon, with family size stated in text). We abbreviate bits per byte as BPB, final-100-block average as tail-100 BPT, second-half average as half-2 BPB, stream quarters as Q1--Q4, and 4\%-frequency variable-retrieval accuracy as \texttt{ret\_acc}. Over a single lag-256 MQAR episode ($T=264$: 4 write, 256 distractor, and 4 query tokens), analytic fp32 adaptation RAM relative to RightLoRA ($7.06\,\text{KiB}$: $4{,}096\,\text{B}$ trace plus $3{,}136\,\text{B}$ single-step cache) is $0.43\times$ ($d=0$), $1.74\times$ ($w4$), $3.47\times$ ($w8$), $6.94\times$ ($w16$), and $114.5\times$ (Full BPTT).
+
+\subsection{Multi-Architecture MQAR-Shift}
+\label{sec:mqar}
+
+We adapt Multi-Query Associative Recall (MQAR; \citealp{arora2023zoology}) to online distribution shift: four key-value pairs are written at episode start, followed by $\Delta_{\mathrm{lag}} \in \{32, 128, 256\}$ distractor steps and four recall queries whose target values undergo a fixed permutation with no fixed points over 300 episodes. TBPTT baselines are right-aligned before the query window; short windows $w \in \{4, 8, 16\} < \Delta_{\mathrm{lag}}$ directly expose the credit-truncation failure of low-memory TBPTT, while Full-BPTT-LoRA ($w = T$, $114.5\times$ RightLoRA RAM) provides the exact full-horizon upper bound spanning every lag (longer intermediate TBPTT windows and gradient checkpointing up to $w = 8{,}192$ are profiled at 1.3B scale in Section~\ref{sec:gpu_1b_live}).
+
+Figure~\ref{fig:suite2_main}A and Appendix Table~\ref{tab:suite2_mqar} report results across four architectures ($n=10$). Immediate $d=0$ and TBPTT-$w4/w8/w16$ stall at $8.9\text{--}20.2\%$ accuracy despite $w16$ using $6.94\times$ more RAM. By carrying value-path credit across the full lag, RightLoRA beats all four online baselines across all 12 architecture-lag settings (\textbf{48/48 Holm-corrected paired $t$-tests}, $\max p_{\text{Holm}} = 0.04996$ under the 60-test global family including Frozen). Per-setting Wilcoxon tests reach $p_w = 0.00195$ on GDN and Mamba-2; a global 60-way Wilcoxon-Holm test cannot reach significance at $n=10$ (floor $0.117$). On Mamba-2 SSD, RightLoRA reaches $87.93\text{--}90.43\%$, matching Full-BPTT-LoRA ($88.71\text{--}89.02\%$) within the 95\% CI. On GDN, RightLoRA reaches $74.38\text{--}82.30\%$, closing $82.9\text{--}93.2\%$ of the gap to Full BPTT. Under nonlinear MLP blocks, GLA and RWKV-7 exhibit wider per-seed variance (roughly $3/10$ seeds near chance) and lower Full-BPTT ceilings ($40.70\text{--}68.95\%$); even so, RightLoRA closes $71.2\text{--}83.8\%$ of the gap and remains Holm-significant in every setting ($p_{\text{Holm}} \le 0.0413$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig2_mqar_and_codelm.pdf}
+  \caption{\textbf{Controlled 10-seed streaming benchmarks ($n=10$, Student-$t$ 95\% CIs; clipped to $[0,100]\%$ for Acc).} \textbf{A:} MQAR-Shift ($\Delta_{\mathrm{lag}} \in \{32, 128, 256\}$): 48/48 Holm-corrected paired-$t$ wins over online baselines ($d=0$, TBPTT-$w4/w8/w16$; full values in Appendix Table~\ref{tab:suite2_mqar}). \textbf{B:} CodeLM-Shift ($T_{\mathrm{body}} \in [64, 96]$): beats online baselines ($p_{\text{Holm}} \le 5.01\times 10^{-4}$) and beats Block-BPTT on tail-100 BPT via cross-block $\Xi_t$ persistence (significantly on GDN and RWKV-7, $p_{\text{Holm}} \le 1.72\times 10^{-4}$, and numerically on Mamba-2, $p_{\text{Holm}} = 0.062$, 9/10; Table~\ref{tab:r1_controls}). \textbf{C:} Toy-scale ($D=64$) repository files (half-2 BPB): beats $d=0$ and $w4$ everywhere ($p_{\text{Holm}} \le 2.02\times 10^{-3}$), beats $w16$ on Mamba-2, and ties $w16$ on GDN/RWKV-7 at $6.94\times$ less RAM.}
+  \label{fig:suite2_main}
+\end{figure}
+
+\subsection{Single-Pass CodeLM-Shift and Unmodified Real-File Streaming}
+\label{sec:codelm_text}
+
+\paragraph{CodeLM-Shift (vocabulary size $V=32$, 300 continuous blocks, $\approx 30\text{k}$ tokens) and causal carryover control.}
+Each block declares four typed variables, emits a $T_{\mathrm{body}} \in [64, 96]$-token Markov syntax body, and queries all four variables under unweighted next-token cross-entropy; at test time, grammar transitions and type-return mappings shift simultaneously. Every arm takes one optimizer step per block. Here \textbf{Block-BPTT-LoRA} detaches hidden states at block boundaries, whereas RightLoRA carries $\Xi_t$ continuously across blocks. As shown in Figure~\ref{fig:suite2_main}B and Table~\ref{tab:suite2_codelm_realtext}, RightLoRA beats Frozen, $d=0$, and TBPTT-$w4/w8/w16$ on 10/10 seeds across GDN, Mamba-2, and RWKV-7 ($p_{\text{Holm}} \le 5.01\times 10^{-4}$). It also reaches lower tail-100 BPT than Block-BPTT-LoRA on GDN ($1.9606$ vs.\ $2.0710$, $p_{\text{Holm}} = 1.54\times 10^{-4}$) and RWKV-7 ($2.6203$ vs.\ $2.9008$, $p_{\text{Holm}} = 1.72\times 10^{-4}$), and numerically on Mamba-2 ($2.5433$ vs.\ $2.7516$, $p_{\text{Holm}} = 0.062$, 9/10).
+
+A dedicated control isolates the cause of this margin over Block-BPTT (Appendix Table~\ref{tab:r1_controls}, $n=10$). Zero gradient clipping occurred on any arm ($\mathrm{clip\_frac} = 0.0000$), and widening Block-BPTT's dev LR grid to $\{0.05\text{--}1.0\}$ confirms that $\mathrm{lr}=0.15$ was already interior-optimal for tail-100 BPT; persistent RightLoRA still beats Block-BPTT even at its full-BPT-optimal LR. Resetting \emph{only} $\Xi_t$ at each block boundary removes the BPT gain, tying Block-BPTT across all three architectures (global 9-way $p_{\text{Holm}} \ge 0.200$), whereas persistent $\Xi_t$ beats block-reset by $-0.139$ to $-0.297$ BPT ($p_t \le 0.0377$). Cross-block trace persistence thus accounts for the BPT advantage. On the sparse 4\%-frequency exact-match retrieval metric (\texttt{ret\_acc}), RightLoRA closes $72.1\text{--}92.5\%$ of retrieval BPT but trails Block-BPTT on hard top-1 accuracy (Table~\ref{tab:suite2_codelm_realtext}). Resetting $\Xi_t$ at boundaries partially narrows this gap ($15.98\% \to 18.18\%$ on GDN), pointing to cross-block trace interference and 0-hop truncation on rare tokens.
+
+\paragraph{Unmodified real-file streaming (toy-scale $D=64$, $V=97$ byte-level).}
+Models pretrained on 360k bytes of repository Python source stream 20,480 bytes ($160 \times 128$-byte blocks) of unmodified Markdown documentation or LaTeX source. Across all six domain-architecture pairs (Figure~\ref{fig:suite2_main}C, Table~\ref{tab:suite2_codelm_realtext}), RightLoRA beats Frozen, $d=0$, and TBPTT-$w4$ on 10/10 seeds ($p_{\text{Holm}} \le 2.02\times 10^{-3}$), closing $95.0\text{--}101.1\%$ of the half-2 BPB gap to Block-BPTT-LoRA. On Mamba-2, RightLoRA also beats TBPTT-$w16$ on 10/10 seeds in both domains ($p_{\text{Holm}} \le 0.00431$) and matches Block-BPTT ($4.9083$ vs.\ $4.9088$, $p_{\text{Holm}} = 0.946$). On GDN and RWKV-7, where short-range byte statistics dominate, RightLoRA ties TBPTT-$w16$ ($p_{\text{Holm}} \ge 0.246$) at $6.94\times$ less RAM.
+
+\input{tables/tab6_suite2_codelm_realtext}
+
+\subsection{Ablations: Rank, Depth, Frozen-\texorpdfstring{$B_r$}{Br}, and Optimizer}
+\label{sec:ablations}
+
+Figure~\ref{fig:suite2_ablations} summarizes four mechanistic ablations on GDN and Mamba-2 (full values in Appendix Table~\ref{tab:suite2_ablations}).
+
+\paragraph{Rank Pareto (D1) and depth scaling (D2).}
+Sweeping $r \in \{2, 4, 8, 16\}$ ($1\text{--}8\,\text{KiB}$ trace, $n=10$) traces a smooth Pareto curve on GDN MQAR $\Delta_{\mathrm{lag}}=128$ ($37.15\% \to 87.11\%$) and \texttt{Py$\to$MD} half-2 BPB ($5.2684 \to 4.7357$), staying within $4.6\text{--}8.5$ MQAR points of Full BPTT while $d=0$ and $w4$ remain flat below $19\%$. Sweeping depth $L \in \{2, 4, 6\}$ ($n=10$ cosines; $n=5$ online MQAR), top-layer fp64 error stays $\le 7.22\times 10^{-16}$ and Layer-1 0-hop cosines at $L=6$ remain strongly positive ($0.626$ GDN, $0.581$ Mamba-2 vs.\ $0.219\text{--}0.238$ for $d=0$). Online RightLoRA reaches $94.53\%$ at $L=4$ GDN ($p_{\text{Holm}} \le 1.30\times 10^{-3}$ vs.\ online baselines) and $89.92\% / 86.02\%$ at $L=6$ GDN / Mamba-2 ($95.6\text{--}96.6\%$ of Full BPTT).
+
+\paragraph{1-hop trace, frozen-$B_r$ requirement (D3), and optimizer ablation (D4).}
+Adding the linear 1-hop trace $\Psi_t$ ($2.13\times$ RAM, $n=10$) yields no gain over 0-hop $\Xi_t$ on nonlinear blocks ($p_{\text{Holm}} \ge 0.347$), consistent with Theorem~\ref{thm:multilayer_bias}(a)'s linear-mixing boundary. Testing Section~\ref{sec:thm2}'s frozen-$B_r$ condition, unfreezing $B_r$ at $O(Mrk)$ RAM ($d=0$ gradient for $B_r$) causes a $-54.5$ to $-60.5$ percentage-point MQAR drop ($p_{\text{Holm}} \le 6.06\times 10^{-5}$) because mutating $B_r$ invalidates past $B_r u_\tau$ vectors stored inside $\Xi_t$. Keeping an exact uncompressed $O(M d_{\mathrm{in}} k)$ trace recovers and adds $+7.9\text{--}{+8.4}$ points ($89.53\%$ GDN, $98.52\%$ Mamba-2) at $d_{\mathrm{in}}/r\times$ trace RAM ($512\times$ at $d_{\mathrm{in}}=4096, r=8$). Finally, motivated by \citet{shalevmerin2026immediate}'s observation that full-RTRL-vs-$d=0$ gaps depend on the optimizer, we verify that RightLoRA's gain over $d=0$ persists under pure stateless SGD (no momentum): it scores $84.49\%$ vs.\ $15.51\%$ ($d=0$) on GDN MQAR ($p_{\text{Holm}} = 3.22\times 10^{-8}$), $81.88\%$ vs.\ $9.84\%$ on Mamba-2 MQAR ($p_{\text{Holm}} = 2.28\times 10^{-7}$), and $2.1921$ vs.\ $4.0746$ BPT on GDN CodeLM ($p_{\text{Holm}} = 6.90\times 10^{-8}$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig3_ablations_depth_rank_frozenB.pdf}
+  \caption{\textbf{Mechanistic ablations ($n=10$, D2 online Acc $n=5$; 95\% CIs clipped to $[0,100]\%$; B1 shows means).} \textbf{A:} D1 rank Pareto ($r \in \{2,4,8,16\}$). \textbf{B1--B2:} D2 depth scaling ($L \in \{2,4,6\}$): $0.58\text{--}1.00$ cosines and $75\text{--}95\%$ online MQAR Acc ($86\text{--}95\%$ at $L=4, 6$). \textbf{C:} D3 frozen-$B_r$ check (Section~\ref{sec:thm2}): unfreezing $B_r$ at $O(Mrk)$ RAM drops Acc by $-54.5$ to $-60.5$ pts; 1-hop $\Psi_t$ adds no benefit. \textbf{D:} D4 optimizer ablation confirms gains persist under pure SGD ($p_{\text{Holm}} \le 2.3\times 10^{-7}$).}
+  \label{fig:suite2_ablations}
+\end{figure}
+
+% ==============================================================================
+\section{Pretrained Language Models at 130M--1.5B Scale}
+\label{sec:suite3}
+% ==============================================================================
+
+We now evaluate RightLoRA ($r=8$) across four official open-weights HuggingFace checkpoints spanning 129M to 1.53B parameters (following checkpoint 0-based layer indexing $\ell \in \{0, \dots, L-1\}$ throughout this section; hashes and sanity checks in Appendix~\ref{app:protocol}):
+\textbf{RWKV-7-0.1B-World} ($L=12, D=768, M=12, P=64, k=64$, $191.0\text{M}$ params; 128-token WikiText-2 PPL $26.54$),
+\textbf{Mamba-2-130M} ($L=24, D=768, M=24, P=64, k=128$, $129.0\text{M}$ unique / $167.6\text{M}$ tied; 128-token WikiText-2 PPL $33.87$),
+\textbf{Mamba-2-1.3B} ($L=48, D=2048, M=64, P=64, k=128$, $1.344\text{B}$ unique / $1.447\text{B}$ tied; 128-token WikiText-2 PPL $19.34$), and
+\textbf{RWKV-7-1.5B-World} ($L=24, D=2048, M=32, P=64, k=64$, $1.527\text{B}$ params; 128-token WikiText-2 PPL $19.72$).
+Across all streaming runs, only the plastic rank-8 left factor $A_r$ is updated ($1.57\text{M}$ parameters = $0.117\%$ of $1.344\text{B}$ unique on Mamba-2-1.3B; $295\text{k}$ = $0.229\%$ on Mamba-2-130M; $74\text{k}$ = $0.039\%$ on RWKV-7-0.1B); all base weights, frozen $B_r$, SSM transitions, embeddings, and LM head stay 100\% frozen.
+
+\paragraph{Additive post-activation value-bypass placement.}
+Standard LoRA placed upstream on Mamba-2's \texttt{in\_proj} (before its 4-tap depthwise causal \texttt{conv1d} and SiLU) or RWKV-7's \texttt{att.value} (before layer-wise \texttt{v\_first} sigmoid mixing, a per-channel left gate excluded by Theorem~\ref{thm:commutant}) violates Theorem~\ref{thm:right_action}. On all four checkpoints, we therefore attach RightLoRA as an \textbf{additive post-activation value-injection bypass} ($v_t = v_t^{(0)} + A_r B_r u_t$, Definition~\ref{def:right_action}): injected after \texttt{conv1d+SiLU} on Mamba-2 (from RMSNorm input, excluding the $D_{\mathrm{skip},m}$ skip by default) and after the \texttt{v\_first} gate on RWKV-7 (entering both the WKV7 matrix-state kernel and the scalar bonus readout; serving cost analyzed in Remark~\ref{rem:serving_tax}).
+
+\subsection{Exactness, Layer-Wise Alignment, RAM, and Speed (130M--1.5B)}
+\label{sec:test3a}
+
+We verify top-layer exactness and all-layer gradient alignment ($A_r$ initialized from $\mathcal{N}(0, \sigma_A^2)$ with $\sigma_A = 0.02$) on public text (WikiText-2 prose, \citealp{merity2017pointer}; arXiv \LaTeX{}; CPython and Linux kernel source; ``prose'' prompts below) and WikiText-2 induction prompts ($T \approx 88$, span 64; $n=5$ seeds at 0.1B/130M, $n=3$ seeds at 1.3B/1.5B; fp64 at $T=24$).
+
+\paragraph{Top-layer exactness and all-layer cosine profile (0.1B--1.5B).}
+Top-layer exactness holds to machine precision at both 0.1B/130M and 1.3B/1.5B scales (Table~\ref{tab:scale1b_gpu_chunk}). On Mamba-2, the top layer matches end-to-end BPTT to $4.72\times 10^{-16}$ (130M L23) and $1.08\times 10^{-15}$ (1.3B L47; $2.67\times 10^{-16}$ with $D_{\mathrm{skip},m}$) in fp64, and $2.64\times 10^{-7}$ / $6.25\times 10^{-7}$ in fp32 (AVX2, prose prompts). On RWKV-7, the top WKV7 block (detaching the top feed-forward network [FFN] 1-step \texttt{time\_shift}) matches to $3.51\times 10^{-16}$ (0.1B L11) and $3.08\times 10^{-16}$ (1.5B L23) in fp64, and $2.12\times 10^{-7}$ / $2.43\times 10^{-7}$ in fp32 AVX2; leaving top-FFN \texttt{time\_shift} coupled adds a $3.16\text{--}3.48\times 10^{-3}$ fp64 deviation ($\cos \ge 0.999993$).
+
+All-layer 0-hop cosine alignment stays consistent as depth doubles to 48 layers (Figures~\ref{fig:suite3_pretrained}A--B and~\ref{fig:scale1b_gpu}A, Table~\ref{tab:scale1b_gpu_chunk}). On prose prompts, RightLoRA averages $+0.765$ (RWKV-7-0.1B) and $+0.784$ (Mamba-2-130M) at 0.1B/130M, and $+0.791$ across 24L RWKV-7-1.5B ($+0.926$ upper half) and $+0.778$ across 48L Mamba-2-1.3B ($+0.952$ upper half), compared with $d=0$ means of $+0.382\text{--}{+0.486}$. On long-range induction prompts, all-layer means are $+0.695$ (Mamba-2-1.3B; upper half $+0.948$) and $+0.611$ (RWKV-7-1.5B; upper half $+0.855$). RightLoRA tracks the highest-norm induction layers closely while $d=0$ flips sign or collapses in magnitude. On RWKV-7, the primary induction layer turns negative under $d=0$ at both scales: L09 at 0.1B ($\cos(\Xi_t) = +0.9581$ vs.\ $d=0 = -0.1223$) and L19 at 1.5B ($\|\nabla^{\mathrm{BPTT}}\| = 24.16$: $\cos(\Xi_t) = +0.9742$ vs.\ $d=0 = -0.0597$, negative on 3/3 seeds; L21 $+0.9949$ vs.\ $+0.0559$). On Mamba-2, 130M L19 reaches $+0.9968$ vs.\ $d=0 = -0.4076$. At 1.3B, induction layers L23, L27, L32, and L33 reach $+0.954\text{--}{+0.979}$. There $d=0$ never turns negative on the 3-seed mean (L23 dips to $-0.175$ on one seed), but its gradient norm collapses $29\text{--}63\times$ on L23/L32/L33 (L32 $29.1\times$). Not every high-norm layer stays above $+0.9$: RWKV-7-1.5B L13 (second-highest BPTT norm, $14.36$) reaches only $+0.450$ (norm ratio $0.38$), and Mamba-2-1.3B L19 (third-highest) reaches $+0.712$. Under 0-hop truncation, earliest-layer induction minima fall to $+0.206 / {+0.099}$ (L0) at 0.1B/130M and $+0.010$ (L0; per-seed min $-0.027$) / $+0.022$ (L4; L0 $+0.118$) at 1.5B/1.3B, where 0-hop $\Xi_t$ gives no advantage over $d=0$ on induction (on prose prompts, the minimum favors RightLoRA: $+0.36\text{--}{+0.43}$ vs.\ $+0.09\text{--}{+0.11}$ for $d=0$).
+
+\paragraph{Live uncheckpointed CPU RAM and 8-thread speed (0.1B--1.5B).}
+Instrumenting PyTorch \texttt{saved\_\allowbreak tensors\_\allowbreak hooks} (Figure~\ref{fig:suite3_pretrained}D, Table~\ref{tab:scale1b_gpu_chunk}), RWKV-7-0.1B uses $0.28\,\text{MiB}$ fp32 trace RAM and $6.34\,\text{MiB}$ total adaptation RAM (vs.\ $15.38\,\text{MiB}$ at $w=4$ and $408.27\,\text{MiB}$ at $w=128$, $64.4\times$). Mamba-2-130M uses $2.25\,\text{MiB}$ trace and $41.40\,\text{MiB}$ total (vs.\ $94.72\,\text{MiB}$ at $w=4$ and $2{,}391.2\,\text{MiB}$ at $w=128$, $57.8\times$). At 1B+ scale, 24L RWKV-7-1.5B uses $1.5\,\text{MiB}$ fp32 trace and $33.8\,\text{MiB}$ total vs.\ $1{,}064.8\,\text{MiB}$ for uncheckpointed TBPTT-$w64$ ($31.5\times$; $65.6\,\text{GiB}$ at $T=4096$). Across 48 layers, Mamba-2-1.3B uses $12.0\,\text{MiB}$ fp32 trace ($6.0\,\text{MiB}$ fp16) and $223.9\,\text{MiB}$ total vs.\ $6{,}504.3\,\text{MiB}$ at $w=64$ ($29.1\times$; $399.6\,\text{GiB}$ at $T=4096$).
+
+On 8 CPU threads, sparse RightLoRA ($\approx 4\%$ query-backward streaming) runs at $107.77\,\text{tok/s}$ on RWKV-7-0.1B ($+1.8\%$ step-time overhead vs.\ frozen), $76.50\,\text{tok/s}$ on Mamba-2-130M ($+3.7\%$ overhead), $11.17\,\text{tok/s}$ on RWKV-7-1.5B ($+0.79\%$ overhead vs.\ frozen $11.25\,\text{tok/s}$), and $6.05\,\text{tok/s}$ on Mamba-2-1.3B ($+10.5\%$ overhead vs.\ frozen $6.69\,\text{tok/s}$). These $+0.79\text{--}10.5\%$ figures reflect sparse ($\approx 4\%$ query-backward) streaming; dense every-token streaming runs $\approx 3\times$ slower than frozen inference ($612.5$ vs.\ $1{,}820\,\text{tok/s}$ on 1.3B GPU in Section~\ref{sec:gpu_1b_live}).
+
+\input{tables/tab12_scale1b_and_gpu_chunk}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig4_pretrained_llm_live_cpu.pdf}
+  \caption{\textbf{CPU results on pretrained RWKV-7-0.1B (191M) and Mamba-2-130M (129M unique).} \textbf{A--B:} Induction gradient cosines ($n=5$ means): RightLoRA tracks BPTT on upper/induction layers (L09 $+0.96$, L19 $+1.00$) while early layers drop to $+0.21 / {+0.10}$; $d=0$ turns negative on induction layers ($-0.12 / -0.41$). \textbf{C1--C2:} Schema-shift Q1$\to$Q4 Acc ($n=5$ means): 5/5 overall seed wins, reaching $89.2\% / 88.3\%$ Q4 (Full BPTT: $100\%$). \textbf{D:} Live fp32 RAM ($0.28/2.25\,\text{MiB}$ trace; $6.34/41.40\,\text{MiB}$ total vs.\ $408\,\text{MiB}/2.34\,\text{GiB}$ at $w=128$) and 8-thread sparse speed ($\approx 4\%$ query backward).}
+  \label{fig:suite3_pretrained}
+\end{figure}
+
+\subsection{Long-Range Schema Shift in WikiText-2 Prose (0.1B--130M)}
+\label{sec:test3b1}
+
+We embed a synthetic long-range binding shift inside unmodified WikiText-2 test prose: each stream presents 96 documents ($\approx 10{,}500$ tokens/stream, $n=5$ seeds 51001--51005), binding four keys (\texttt{Alpha..Delta}) to source values (\texttt{North..West}) across 64 tokens of prose before querying remapped colors (\texttt{Red..Gold}) across 70--92 token spans ($\alpha_{\mathrm{LoRA}}=16.0, \mathrm{lr}=1.5\times 10^{-3}$, locked on dev seed 35001). TBPTT-$w4$ is the closest RAM-matched baseline ($2.29\text{--}2.43\times$ RAM); we did not evaluate windows spanning the full gap ($w \ge 96$).
+
+Figure~\ref{fig:suite3_pretrained}C and Table~\ref{tab:suite3_pretrained} show that RightLoRA wins \textbf{5/5 held-out seeds} over Frozen, $d=0$, and TBPTT-$w4$ on overall accuracy and NLL for both models. On \textbf{RWKV-7-0.1B}, RightLoRA reaches \textbf{61.25\%} overall accuracy (\textbf{89.17\%} Q4), beating $d=0$ ($31.82\%$, $p_{\text{Holm}} = 0.0373$) and TBPTT-$w4$ ($37.66\%$, $p_{\text{Holm}} = 0.0341$; Wilcoxon $p_w = 0.0625$, the $n=5$ floor). Seed 51002 shares a delayed phase transition across both Full BPTT and RightLoRA (Appendix Table~\ref{tab:suite3_lr_fairness}). On \textbf{Mamba-2-130M}, RightLoRA reaches \textbf{57.14\%} overall (\textbf{88.33\%} Q4), beating $d=0$ ($31.93\%$, $p_{\text{Holm}} = 0.0013$) and TBPTT-$w4$ on overall accuracy ($43.28\%$, $p_{\text{Holm}} = 0.0314$) and NLL ($p_{\text{Holm}} = 0.0135$). On Mamba-2 Q4 accuracy, TBPTT-$w4$ exhibits high variance ($67.71\%$, 95\% CI $[38.7, 96.7]$), so RightLoRA leads on 4/5 seeds without Q4 significance ($p_{\text{Holm}} = 0.128$). Independent per-arm dev LR sweeps (Appendix Table~\ref{tab:suite3_lr_fairness}) verify that shared LRs did not handicap any baseline: Mamba-2 peaks at $1.5\times 10^{-3}$ for all arms, while RWKV-7 $d=0$ at its dev-optimal $3.0\times 10^{-3}$ drops to $28.65\%$ held-out, widening RightLoRA's lead to $+32.60$ points ($p_{\text{Holm}} = 0.0173$).
+
+\input{tables/tab8_suite3_pretrained}
+
+\subsection{Long-Horizon Out-of-Distribution (OOD) Basque Wikipedia Streaming (130M)}
+\label{sec:test3b2}
+
+We first evaluated short 2,048-token Basque Wikipedia streams ($n=5$, 64 Adam steps; Table~\ref{tab:suite3_pretrained}). At that short horizon, no online arm reached Holm significance over Frozen: English-pretrained Mamba-2-130M showed a suggestive $-1.83$ PPL drop ($89.22 \to 87.39$, $p_t = 0.0338$, 3-way $p_{\text{Holm}} = 0.1015$), while multilingual RWKV-7-0.1B-World (Basque in-distribution, Frozen PPL $17.33$) overshot at $5\times 10^{-4}$ and matched Frozen with zero drift at its dev-optimal $10^{-4}$ ($2.8499$ vs.\ $2.8490$, $p_t = 0.635$; Appendix Table~\ref{tab:suite3_lr_fairness}).
+
+To test long-horizon OOD adaptation with adequate statistical power, we built a disjoint 8,192-token Basque Wikipedia benchmark ($n=10$ unseen held-out articles plus $n=1$ dedicated dev article; all $\ge 18{,}288$ body tokens before references, zero 16-gram overlap; 256 Adam steps, gradient accumulation $\mathrm{accum}=32$). Each article starts fresh from $A_r=0$ (\textbf{ephemeral single-stream test-time adaptation (TTA)}): resetting $A_r \leftarrow 0$ restores 100\% frozen performance with zero permanent forgetting, whereas multi-domain continual retention with adapted $A_r$ kept mounted is evaluated in an exploratory 64k stress test in Section~\ref{sec:stitch_and_64k}. Independent dev LR tuning on the single dev article (\texttt{Adimen artifizial}) selects interior optimum $\mathrm{lr} = 5\times 10^{-4}$ for $d=0$, TBPTT-$w4$, and RightLoRA, and interior optimum $\mathrm{lr} = 10^{-3}$ for the matched-cadence GPU fp32 TBPTT-$w32$ baseline (verified to $1.01\times 10^{-5}$ NLL parity against CPU Frozen on \texttt{eu\_01} and $6.41\times 10^{-6}$ gradient parity against sequential BPTT).
+
+On held-out 24L Mamba-2-130M streams (Figure~\ref{fig:scale1b_gpu}B1, Table~\ref{tab:ood8k_results} top), un-reset RightLoRA ($\mathrm{lr}=5\times 10^{-4}$) reaches $93.52$ PPL ($4.5342$ NLL, Q4 $99.51$, $18.09\,\text{ms/t}$), versus $130.88$ for Frozen, $101.10$ for periodic 2,048-token resets (Frozen+r2048), $104.36$ for $d=0$, $100.54$ for TBPTT-$w4$, and \textbf{89.18 PPL} for dev-tuned TBPTT-$w32$ ($\mathrm{lr}=10^{-3}$, Q4 $87.09$, $690.3\,\text{MiB}$ GPU VRAM). Overall, RightLoRA beats Frozen ($-37.36$ PPL, 5-way $p_{\text{Holm}} = 2.52\times 10^{-7}$), Frozen+r2048 ($-7.58$ PPL, $p_{\text{Holm}} = 2.09\times 10^{-4}$), $d=0$ ($-10.83$ PPL, $p_{\text{Holm}} = 2.06\times 10^{-6}$), and TBPTT-$w4$ ($-7.01$ PPL, $p_{\text{Holm}} = 7.31\times 10^{-4}$) on \textbf{10/10 articles} (all $p_{w,\text{Holm}} = 0.00977$), while dev-tuned TBPTT-$w32$ ($\mathrm{lr}=10^{-3}$) beats RightLoRA on 9/10 overall ($+0.0483$ nats, $p_{\text{Holm}} = 0.00186$, $p_{w,\text{Holm}} = 0.00977$) and 10/10 in H2/Q4 ($4.4528$ vs.\ $4.5846$ H2 NLL, $p_{\text{Holm}} = 4.41\times 10^{-4}$) while trailing in Q1 ($10/10$, $-0.0296$ nats, $p_{\text{Holm}} = 5.30\times 10^{-5}$).
+
+Because RightLoRA ($5\times 10^{-4}$) and dev-tuned TBPTT-$w32$ ($10^{-3}$) differ by a $2\times$ learning rate, we ran an explicit \textbf{matched-LR TBPTT-$w32$ control at $\mathrm{lr}=5\times 10^{-4}$} on all 10 held-out articles (same pure-fp32 GPU path, $1{,}054.4\,\text{tok/s}$, $690.2\,\text{MiB}$). At matched $5\times 10^{-4}$, TBPTT-$w32$ reaches \textbf{92.48 PPL} ($4.5209$ NLL, Q1 $4.6192$, H2 $4.5471$, Q4 $98.07$ PPL). This control isolates two distinct effects: (i) in pre-collapse \textbf{Q1} (tokens $0\text{--}2047$), RightLoRA still beats matched TBPTT-$w32$ on \textbf{10/10 articles} ($4.6070$ vs.\ $4.6192$ NLL, $-0.0121$ nats, $d_z = -2.57$, $p_t = 1.96\times 10^{-5}$, 5-way $p_{\text{Holm}} = 3.23\times 10^{-5}$, $p_w = 0.00195$), confirming a genuine pre-collapse trace advantage; and (ii) across \textbf{H1, H2, Q4, and overall}, 0-hop RightLoRA and matched TBPTT-$w32$ become \textbf{statistically indistinguishable} (overall $+0.0133$ nats, $p_t = 0.222$, $4/10$; H1 $-0.0109$, $p_t = 0.081$; H2 $+0.0375$, $p_t = 0.112$; Q4 $+0.0194$, $p_t = 0.342$, $5/10$). Thus, TBPTT-$w32$'s late H2/Q4 lead over RightLoRA at 130M ($89.18$ vs.\ $93.52$) is largely a $2\times$ learning-rate effect ($w32$ at $10^{-3}$ beats $w32$ at $5\times 10^{-4}$ by $-0.0350$ nats overall, $p_t = 0.0035$, and $-0.1152$ nats in Q4, $p_t = 1.63\times 10^{-4}$) rather than a clean LR-independent dissociation.
+
+\subsection{Live GPU Online Adaptation of 48-Layer Mamba-2-1.3B (AMD RX 7900 XTX)}
+\label{sec:gpu_1b_live}
+
+We scale the same $n=10$ unseen 8,192-token Basque Wikipedia benchmark to 48-layer Mamba-2-1.3B ($1.344\text{B}$ unique params), running live on an AMD Radeon RX 7900 XTX ($23.98\,\text{GiB}$ VRAM; capped at an explicit $22.5\,\text{GiB}$ safety limit, versus the $0.95\times = 22.78\,\text{GiB}$ cap in Section~\ref{sec:suite1}). Linear and embedding weights are bf16 ($2{,}604.8\,\text{MiB}$ static), while states, LoRA, and Adam stay in fp32; we use $C=32$, $\mathrm{accum}=32$, and 256 Adam steps (Table~\ref{tab:ood8k_results} middle, Figure~\ref{fig:scale1b_gpu}B2--C). All six GPU fp32 parity gates pass below $6.1\times 10^{-6}$ (top-layer L47 $1.19\times 10^{-6}$ vs.\ GPU Full BPTT). To verify that Frozen Mamba-2's long-context degradation is not an artifact of our custom $C=32$ kernel, we compared pure-fp32 forward logits at $T=128$ and $T=8{,}192$ directly against HuggingFace (HF) \texttt{transformers.Mamba2ForCausalLM} (\texttt{chunk\_size=256}). On held-out Basque articles 130M \texttt{eu\_01} ($4.92105$ vs.\ $4.92105$, diff $10^{-6}$) and 1.3B \texttt{eu\_01} ($5.99530$ vs.\ $5.99530$) and \texttt{eu\_02} ($6.53945$ vs.\ $6.53945$), all four quarters match to $10^{-5}$ NLL (and our mixed bf16/fp32 live model tracks HF fp32 closer than HF bf16), confirming authentic pretrained Mamba-2 length-extrapolation collapse (with our empirical onset near 3k tokens on 2,048-context \texttt{mamba2-1.3b}, consistent with ``Stuffed Mamba'' over-retention in \citealp{chen2025stuffed} and global-channel cumulative decay analyzed on Mamba-1 and mitigated across Mamba-1 and Mamba-2 in \citealp{ye2025longmamba}; cf.\ limited effective receptive fields from fast decay in Mamba-1 in \citealp{benkish2025decimamba}). Auto-extending the original un-reset $C=32$ dev LR grid $\{10^{-4}, 2\times 10^{-4}, 5\times 10^{-4}, 10^{-3}, 2\times 10^{-3}, 3\times 10^{-3}\}$ (which omitted $1.5\times 10^{-3}$) on the single dev article (\texttt{Adimen artifizial}) until every arm hits an interior optimum selects $\mathrm{lr} = 2.0\times 10^{-3}$ for all four un-reset $C=32$ adapting arms ($d=0$, TBPTT-$w4$, TBPTT-$w32$, RightLoRA), $\mathrm{lr} = 1.5\times 10^{-3}$ for TBPTT-$w128$, and $\mathrm{lr} = 5.0\times 10^{-4}$ under periodic 2,048-token resets. We also include an \textbf{SVD-$B_r$ ablation} initializing frozen $B_r$ from the top-8 right singular vectors of each layer's pretrained \texttt{in\_proj} $W_v$.
+
+\paragraph{Un-reset 1.3B Basque streaming (state-collapse repair), TBPTT-$w128$, and negative SVD-$B_r$ ablation.}
+On un-reset 8,192-token 1.3B streams (Table~\ref{tab:ood8k_results} middle-top, Figure~\ref{fig:scale1b_gpu}B2), Frozen Mamba-2-1.3B suffers length-extrapolation collapse after roughly 3k tokens ($455.81$ PPL, Q4 $10{,}229.5$), so un-reset adapting arms primarily repair length-extrapolation collapse. In that regime, RightLoRA repairs collapse \textbf{8.3\% better than $d=0$} ($31.51 \to 28.88$ PPL, $-2.63$ PPL, $10/10$ wins, unified 6-way $p_{\text{Holm}} = 0.00996$, $p_{w,\text{Holm}} = 0.0117$) and \textbf{7.6\% better than TBPTT-$w4$} ($31.25 \to 28.88$ PPL, $9/10$ overall and $10/10$ Q4, 6-way $p_{\text{Holm}} = 0.00259$; because our $w4$ baseline runs a two-pass batched forward that inflates its latency and VRAM, we make no speed or memory claim against $w4$). Because $\mathrm{lr}=2\times 10^{-3}$ optimizes full-stream collapse repair on $n=1$ dev article, un-reset RightLoRA pays a Q1 degradation vs.\ Frozen ($3.3789$ vs.\ $3.3304$, $+0.0486$ nats, 6-way $p_{\text{Holm}} = 0.003383$, $1/10$ wins), and its advantage over $d=0$ is null in H1 ($-0.0089$ nats, $p_t = 0.813$) while the second half (H2, tokens $4096\text{--}8192$) carries the full gain ($-0.1647$ nats, $10/10$, 6-way $p_{\text{Holm}} = 1.63\times 10^{-4}$). Against 32-step chunk TBPTT-$w32$ ($28.47$ PPL, $14.36\,\text{s}$, $3{,}240\,\text{MiB}$), RightLoRA is statistically indistinguishable ($+0.0139$ nats, 6-way $p_{\text{Holm}} = 0.140$, $p_{w,\text{Holm}} = 0.232$; H2 $p_t = 0.779$, 5/10 wins) with a modest $7.3\%$ speed advantage ($13.38\,\text{s}$) and $1.5\%$ VRAM reduction ($48.8\,\text{MiB}$ lower; $+12.4\,\text{MiB}$ above $d=0$ across all 48 layers, $3{,}191$ vs.\ $3{,}179\,\text{MiB}$).
+
+Conversely, extending non-overlapping TBPTT to $w=128$ ($\mathrm{accum}=128$, 64 Adam steps vs.\ 256 for all other arms, interior dev $\mathrm{lr}=1.5\times 10^{-3}$, $4{,}487\,\text{MiB}$, $446.7\,\text{tok/s}$) degrades perplexity to \textbf{36.04 PPL} ($3.5740$ NLL), losing \textbf{10/10} to RightLoRA ($+0.2146$ nats, 6-way $p_{\text{Holm}} = 0.00259$, $p_{w,\text{Holm}} = 0.0117$), \textbf{10/10} to $w32$ ($+0.2285$ nats, $p_t = 1.79\times 10^{-4}$), and \textbf{9/10} even to $d=0$ (raw $p_t = 0.003376$): non-overlapping TBPTT ($k_1 = k_2 = w$) couples credit horizon to update cadence ($4\times$ fewer updates per stream; overlapping $\mathrm{TBPTT}(32, 128)$ decouples horizon from cadence at $4\times$ backward compute), whereas RightLoRA decouples long-range credit from frequent 32-token updates. Finally, a free periodic reset every 2,048 tokens (Frozen+r2048, $27.78$ PPL) eliminates state collapse outright, beating un-reset $d=0$ ($p_t = 1.29\times 10^{-5}$, 10/10) and edging un-reset RightLoRA overall ($+0.0387$ nats, $p_t = 0.119$, n.s.), though un-reset RightLoRA pulls ahead of Frozen+r2048 by Q4 ($26.87$ vs.\ $28.65$ PPL, 8/10 wins, $p_t = 0.0317$, 4-way $p_{\text{Holm}} = 0.0382$).
+
+\paragraph{Collapse-free 1.3B Basque adaptation under periodic state resets (pure OOD adaptation).}
+To isolate pure OOD language-model adaptation at 1.3B without state-collapse confounding, we apply the same periodic 2,048-token reset (resetting $H$, conv buffers, and $\Xi_t$ every 2,048 tokens while keeping plastic $A_r$ and Adam state; Table~\ref{tab:ood8k_results} middle-bottom, Figure~\ref{fig:scale1b_gpu}B2). All three adapting arms ($d=0$+r2048, TBPTT-$w32$+r2048, and RightLoRA+r2048) independently select the exact same interior dev optimum $\mathrm{lr}=5\times 10^{-4}$ (grid $\{2\times 10^{-4}, 5\times 10^{-4}, 10^{-3}, 1.5\times 10^{-3}, 2\times 10^{-3}\}$). Note why Q1 improves here: Q1 (tokens $0\text{--}2047$) ends right where the \emph{first} reset fires (Frozen Q1 $= 3.3304$ either way), so removing post-3k collapse in Q2--Q4 shifts the dev-optimal LR down $4\times$ ($5\times 10^{-4}$ vs.\ $2\times 10^{-3}$), eliminating the $2\times 10^{-3}$ Q1 overshoot (9/10 articles improve in Q1 vs.\ Frozen, $p_t = 0.0058$).
+
+On the $n=10$ held-out articles, \textbf{RightLoRA+r2048 reaches 25.92 PPL} ($3.2517$ NLL, Q4 $25.77$, $3{,}188\,\text{MiB}$, $541.7\,\text{tok/s}$), beating \textbf{every baseline including matched TBPTT-$w32$+r2048} ($26.23$ PPL, Q4 $26.20$, $3{,}236\,\text{MiB}$; full quarter NLLs and throughput in Table~\ref{tab:ood8k_results}, noting that $w32$+r2048's uncontended median is $555\,\text{tok/s}$ vs.\ its $436.2\,\text{tok/s}$ contended mean) on \textbf{10/10 articles overall}: $-0.0119$ nats / $-0.31$ PPL vs.\ TBPTT-$w32$+r2048 ($d_z = -1.94$, 4-way $p_{\text{Holm}} = 1.75\times 10^{-4}$, $p_{w,\text{Holm}} = 0.00781$), $-0.0322$ nats / $-0.85$ PPL vs.\ $d=0$+r2048 ($26.76$ PPL, $p_{\text{Holm}} = 3.92\times 10^{-5}$), and $-0.0689$ nats / $-1.86$ PPL vs.\ Frozen+r2048 ($27.78$ PPL, $p_{\text{Holm}} = 3.92\times 10^{-5}$). RightLoRA+r2048 beats TBPTT-$w32$+r2048 across every segment (Q1 $8/10$, H1 $8/10$, H2 $10/10$, Q4 $9/10$; all $p_{\text{Holm}} \le 0.035$), captures \textbf{1.21$\times$ of $w32$'s gain} and \textbf{1.88$\times$ of $d=0$'s gain} over Frozen+r2048 at $48\,\text{MiB}$ lower VRAM, and beats un-reset RightLoRA on 10/10 articles ($-2.96$ PPL, $p_{\text{Holm}} = 7.42\times 10^{-5}$). Together with Section~\ref{sec:test3b2}'s matched-LR control, the regime contrast is clear: when hidden states stay collapse-free (1.3B reset-2048 matched $5\times 10^{-4}$, and 130M pre-collapse Q1 matched $5\times 10^{-4}$), RightLoRA's unbounded intra-layer trace $\Xi_t$ beats matched TBPTT-$w32$ on 10/10 articles, whereas under un-reset state-stuffing collapse 0-hop RightLoRA ties matched $w32$ overall (at both 130M and 1.3B) and trails $w32$ when $w32$ tolerates a higher LR at 130M.
+
+\paragraph{Negative SVD-$B_r$ ablation.}
+The SVD-$B_r$ ablation is negative: initializing $B_r$ from the top-8 singular vectors of English-pretrained $W_v$ degrades un-reset 1.3B perplexity to $32.88$ PPL (random frozen $B_r$ wins $10/10$, $+0.1263$ nats, 6-way $p_{\text{Holm}} = 0.00259$, $p_{w,\text{Holm}} = 0.0117$). One plausible explanation, not tested here, is that under OOD shift the top-$r$ singular directions of English weights concentrate capacity in source-domain directions, whereas isotropic random $B_r$ preserves broader coverage.
+
+\paragraph{Live 48L 1.3B GPU VRAM and throughput ladder (uncheckpointed and gradient-checkpointed TBPTT).}
+Figure~\ref{fig:scale1b_gpu}C compares RightLoRA ($C=32$) on live 48-layer Mamba-2-1.3B against uncheckpointed sub-chunked GPU TBPTT ($C_{\text{sub}} = \min(w, 32)$) and gradient-checkpointed GPU TBPTT using \texttt{torch.utils.checkpoint} (\texttt{use\_reentrant=False}) across segment sizes $C_{\text{sub}} \in \{32, 128, 256\}$. Checkpointed parity holds at $w=64$ (fp32 $\text{rel.\ err.} = 1.41\times 10^{-6}$, matching the ROCm fp32 repeat floor $1.46\times 10^{-6}$, $\cos = 0.99999988$). RightLoRA holds flat VRAM across a $64\times$ horizon ($3{,}185.2 \to 3{,}186.3\,\text{MiB}$, $+1.1\,\text{MiB}$; throughput is $612.5\,\text{tok/s}$ during full 10-article streaming versus $585.8$, $549.1$, and $527.6\,\text{tok/s}$ across separate single-window ladder sessions with per-point GPU cache resets). Uncheckpointed sub-chunked TBPTT cuts the activation slope $\approx 7.7\times$ relative to naive per-token autograd ($13.02$ vs.\ $99.88\,\text{MiB/tok}$), yet scales linearly to $16{,}144.5\,\text{MiB}$ at $w=1{,}024$ and hits physical HIP (AMD GPU runtime) OOM at $w=2{,}048$ ($>22.5\,\text{GiB}$ cap; $22{,}235\,\text{MiB}$ allocated / $23{,}040\,\text{MiB}$ reserved; projected $106.9\,\text{GiB}$ at $T=8{,}192$).
+
+At matched 32-token segments ($C_{\text{sub}}=32$), checkpointed TBPTT saves boundary states every 32 tokens ($99.10\,\text{MiB}$ per 32-token chunk, matching the $99.19\,\text{MiB}$ analytical boundary-state floor), climbs linearly to $15{,}935.2\,\text{MiB}$ at $w=4{,}096$, hits HIP OOM at $w=8{,}192$ ($22{,}892\,\text{MiB}$ allocated; projected $27.95\,\text{GiB}$), and runs at $229.5\text{--}278.9\,\text{tok/s}$ ($1.97\text{--}2.39\times$ slower than same-session RightLoRA at $549.1\,\text{tok/s}$; note that at $w=32$, uncheckpointed TBPTT is faster and smaller than checkpointing, $488.7\,\text{tok/s}$ and $3{,}242$ vs.\ $3{,}344\,\text{MiB}$). Enlarging checkpoint segments removes the $w=8{,}192$ OOM and raises single-window offline throughput via larger chunks: direct $C_{\text{sub}}=128$ uses $11{,}003\,\text{MiB}$ ($10.75\,\text{GiB}$, $946.2\,\text{tok/s}$) and direct $C_{\text{sub}}=256$ uses $10{,}857\,\text{MiB}$ ($10.60\,\text{GiB}$, $1{,}553.3\,\text{tok/s}$; $1.79\times / 2.94\times$ faster than $C=32$ RightLoRA at $527.6\,\text{tok/s}$ due to larger chunks and deferred updates), whereas a nested segment baseline ($C_{\text{seg}}=256$ with inner $C_{\text{inner}}=32$ SSD chunks) uses $9{,}339\,\text{MiB}$ ($9.12\,\text{GiB}$, $225.7\,\text{tok/s}$, $2.34\times$ slower than same-session RightLoRA at $527.6\,\text{tok/s}$). Even with larger segments, checkpointed TBPTT still consumes \textbf{2.93$\times$--3.46$\times$ RightLoRA's flat 3.11\,GiB VRAM} at $w=8{,}192$ (computed against the same-session RightLoRA ladder baseline of $3{,}183\,\text{MiB}$: $11{,}003 / 3{,}183 = 3.46\times$, or $3.45\times$ vs.\ the $3{,}191\,\text{MiB}$ streaming mean), grows linearly in $w$, and defers all parameter updates until the window ends (while preserving exact within-window cross-layer credit that 0-hop $\Xi_t$ drops). On un-reset 1.3B Basque, RightLoRA's cost advantage over accuracy-matched uncheckpointed $w32$ is modest ($7.3\%$ speed, $1.5\%$ VRAM); by contrast, under collapse-free periodic resets at 1.3B, RightLoRA beats matched TBPTT-$w32$+r2048 on 10/10 articles while using $48\,\text{MiB}$ less VRAM.
+
+\input{tables/tab13_ood8k_130m_and_1b_gpu}
+
+\subsection{English Technical and Codebase Streaming (1.3B GPU)}
+\label{sec:english_1b}
+
+To test long-horizon adaptation on English technical prose and code, we run the same 48-layer Mamba-2-1.3B RX 7900 XTX protocol on $n=6$ disjoint 8,192-token documents: three post-cutoff 2025 arXiv \LaTeX{} papers (\texttt{2501.12948}, \texttt{2502.01563}, \texttt{2503.14451}) and three source files (CPython \texttt{typing.py} and \texttt{\_pydecimal.py}, Linux \texttt{sched/core.c}), with zero 16-gram overlap among the test streams (Table~\ref{tab:ood8k_results} bottom; note that CPython and Linux files may have appeared in The Pile pretraining corpus). Interior dev LRs are locked on $n=1$ dev document, the Titans \LaTeX{} source (\citealp{behrouz2024titans}, \texttt{arXiv:2501.00663}): $d{=}0$ $10^{-3}$, $w4$ $3\times 10^{-3}$, $w32$ $10^{-3}$, RightLoRA $2\times 10^{-3}$.
+
+Across the $n=6$ streams, \textbf{TBPTT-$w32$ attains the lowest overall NLL} ($2.2278$, $9.89$ PPL), beating RightLoRA ($2.3035$, $10.55$ PPL, $585.4\,\text{tok/s}$, $3{,}188\,\text{MiB}$) on 5/6 files (not significant at $n=6$; 4-way $p_{\text{Holm}} = 0.452$, raw $p_t = 0.160$). Overall NLL differences between RightLoRA and every other arm are non-significant under 4-way Holm correction: Frozen ($3.1579$, $34.16$ PPL; $p_{\text{Holm}} = 0.114$, raw $p_t = 0.0285$, 6/6), $d=0$ ($2.4204$, $p_{\text{Holm}} = 0.452$, raw $p_t = 0.294$, 3/6), and $w4$ ($2.5635$, $p_{\text{Holm}} = 0.452$, raw $p_t = 0.151$, 4/6). Free Frozen+r2048 reaches $2.3419$ ($12.17$ PPL, indistinguishable from un-reset RightLoRA, $p_t = 0.820$, 2/6 wins). Early in the stream, RightLoRA's mean Q1 NLL ($2.1408$ vs.\ Frozen $2.2565$) is non-significant ($p_t = 0.278$, 3/6 wins), and all three arXiv files pay a $+0.037\text{--}{+0.048}$-nat Q1 transient; in Q2, RightLoRA averages $2.5056$ vs.\ Frozen $2.4333$, peaking at a $+0.64$-nat overshoot on \texttt{2502.01563} ($3.041$ vs.\ $2.398$).
+
+By Q4, both $d=0$ ($188.15 \to 13.04$ PPL) and RightLoRA ($9.57$ PPL, $2.2035$ NLL) recover Frozen's length-extrapolation drift (RightLoRA vs.\ Frozen: 4-way $p_{\text{Holm}} = 0.0224$, 6/6). RightLoRA leads $d=0$ in Q4 on 6/6 files directionally, though not after Holm adjustment (4-way $p_{\text{Holm}} = 0.310$, $p_{w,\text{Holm}} = 0.125$; raw $p_w = 0.03125$ is the uncorrected $n=6$ floor), and splits 3/6 with TBPTT-$w32$ ($9.57$ vs.\ $9.73$ PPL, $p_t = 0.762$). Descriptively by domain ($n=3$ each), 0-hop RightLoRA matches $w32$ overall on the three codebases ($2.1834$ vs.\ $2.1834$) and has the lowest Q4 mean ($2.0225$ vs.\ $2.2056$ $w32$ and $2.5634$ $d=0$), whereas on the three arXiv papers RightLoRA overall ($2.424$) trails both $d=0$ ($2.383$) and $w32$ ($2.272$). These mixed 0-hop English and un-reset collapse results directly motivate recovering local cross-layer credit via \texttt{RightLoRA-Stitch-}$w$ below.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig5_scale_1b_and_gpu_ood.pdf}
+  \caption{\textbf{1.3B--1.5B scaling, 8,192-token Basque OOD streaming ($n=10$), and AMD RX 7900 XTX GPU VRAM ladders.} \textbf{A:} All-layer induction-prompt alignment on 48L Mamba-2-1.3B and 24L RWKV-7-1.5B ($n=3$): curves show induction cosines (upper-half mean $+0.85\text{--}{+0.95}$; prose upper-half $+0.93\text{--}{+0.95}$, Table~\ref{tab:scale1b_gpu_chunk}), while RWKV-7-1.5B L19 turns negative under $d=0$ ($-0.06$, 3/3 seeds) and minima drop to $+0.022$ (M2 L4) and $+0.010$ (R7 L0). \textbf{B1--B2:} Held-out $n=10$ 8k Basque PPL (point + 95\% CI dot plots; RL denotes RightLoRA): at 130M un-reset, RightLoRA ($93.5$, $5\times 10^{-4}$) beats Frozen, Frozen+r2048 ($101.1$), $d=0$, and $w4$ overall (10/10) and beats matched-$5\times 10^{-4}$ TBPTT-$w32$ ($92.5$, Table~\ref{tab:ood8k_results}) in Q1 (10/10) while tying it overall ($p_t=0.222$), whereas dev-tuned $10^{-3}$ TBPTT-$w32$ ($89.2$) leads overall via its $2\times$ LR; at 1.3B GPU, un-reset RightLoRA ($28.9$) beats $d=0$, non-overlapping $w128$ ($36.0$, $4\times$ fewer updates), and SVD-$B_r$ while tying $w32$ ($28.5$), and under collapse-free reset-every-2048 RightLoRA+r2048 reaches \textbf{25.9} PPL, beating Frozen+r2048 ($27.8$), $d=0$+r2048 ($26.8$), and matched TBPTT-$w32$+r2048 ($26.2$) on 10/10 articles. \textbf{C:} Live 48L 1.3B GPU VRAM stays flat at $3.11\,\text{GiB}$ across $T=128\text{--}8{,}192$, while uncheckpointed TBPTT hits OOM at $w=2048$, $C_{\text{sub}}=32$ checkpointed TBPTT hits OOM at $w=8192$, and larger-segment checkpointing ($C_{\text{sub}}=128$ / nested $256$) fits $w=8192$ at $2.93\text{--}3.46\times$ same-session RightLoRA VRAM ($3{,}183\,\text{MiB}$). \textbf{D:} 64L 7B-shape chunkwise GPU VRAM ($C=64$, $22.78\,\text{GiB}$ cap; scan + adapter activations/traces only, excluding frozen weights) stays flat at $263/270\,\text{MiB}$ ($19.7\times / 17.2\times$ vs.\ our sequential GPU loop timed at $T=512$) while Full BPTT OOMs at $T \ge 8192$.}
+  \label{fig:scale1b_gpu}
+\end{figure}
+
+\subsection{Locally Bridging the 0-Hop Barrier via RightLoRA-Stitch-\texorpdfstring{$w$}{w}}
+\label{sec:stitch_and_64k}
+
+We now evaluate Proposition~\ref{prop:stitch_w} (\texttt{RightLoRA-Stitch-}$w$) directly against the 0-hop limits identified in Sections~\ref{sec:test3a}--\ref{sec:english_1b} across pretrained induction alignment and live 8,192-token streaming (Figure~\ref{fig:stitch}, Table~\ref{tab:stitch}). All Section~\ref{sec:stitch_and_64k} and Appendix~\ref{app:64k_stress} extensions live in three separate extension modules (SHA-256 digests in Appendix~\ref{app:protocol}, Table~\ref{tab:protocol_and_lrs}) without altering the frozen \texttt{rightlora} core.
+
+\paragraph{Pretrained induction alignment ($n=3$, 64-token distractor).}
+On the induction prompts of Section~\ref{sec:test3a} (seeds 51001--51003, $r=8$, $\sigma_A=0.02$), we report all-layer mean cosine to BPTT, earliest-quarter layer cosine (\textbf{Early-L (25\%)}), upper-half cosine, and mean per-layer norm ratio (\textbf{NormR} $:= \frac{1}{L}\sum_\ell \|\hat{g}^{(\ell)}\|_2 / \|g^{(\ell),\mathrm{BPTT}}\|_2$). \texttt{Stitch-}$w32$ preserves top-layer parity against exact BPTT on 48L Mamba-2-1.3B (L47 fp32 rel.\ err.\ $3.08\times 10^{-6}$ vs.\ $3.82\times 10^{-6}$ for 0-hop), 24L Mamba-2-130M (L23 $1.96\times 10^{-5}$), and 24L RWKV-7-1.5B (bf16/fp32 L23 $2.18\times 10^{-7}$, vs.\ $8.78\times 10^{-3}$ for 0-hop whose $w=1$ boundary detaches RWKV-7's same-layer post-mixer FFN \texttt{time\_shift}). Minor 0-hop baseline shifts relative to Section~\ref{sec:test3a} reflect $n=3$ GPU fp32 vs.\ $n=5$ CPU fp32 at 130M ($+0.0547$ vs.\ $+0.099$ L0), GPU bf16/fp32 vs.\ CPU fp32 on RWKV-7-1.5B ($+0.0194$ vs.\ $+0.010$ L0), and GPU vs.\ CPU fp32 on Mamba-2-1.3B ($+0.0214$ vs.\ $+0.022$ L4).
+
+Across all three checkpoints, \texttt{Stitch-}$w$ lifts early- and mid-layer alignment (Figure~\ref{fig:stitch}A1--A2, Table~\ref{tab:stitch} top). On \textbf{48L Mamba-2-1.3B} (fp32), 0-hop averages $+0.6946$ all-layer cosine ($+0.2184$ Early-L, $+0.9481$ upper half, L4 $+0.0214$, L0 $+0.1170$, NormR $0.6238$) and TBPTT-$w32$ averages $+0.7328$ (min $-0.0078$ at L33, NormR $0.5675$). \texttt{Stitch-}$w4$ jumps to $+0.8282$ (L4 $+0.7494$), \texttt{Stitch-}$w8$ reaches $+0.8613$ (L4 $+0.7876$, beating TBPTT-$w32$ on every aggregate metric at a $4\times$ smaller window), and \texttt{Stitch-}$w32$ reaches \textbf{$+0.8906$} ($+0.7214$ Early-L, $+0.9795$ upper half, L4 $+0.8276$, min $+0.4531$ at L0, NormR $0.8678$). The same pattern holds on \textbf{24L Mamba-2-130M} (0-hop $+0.6698$, TBPTT-$w32$ $+0.6600$, \texttt{Stitch-}$w8$ $+0.8540$, \texttt{Stitch-}$w32$ \textbf{$+0.8868$} with L0 $+0.6101$ and L4 $+0.7906$) and \textbf{24L RWKV-7-1.5B} (0-hop $+0.6109$, TBPTT-$w32$ collapsing to $+0.3389$ with min $-0.0989$ at L21, \texttt{Stitch-}$w8$ $+0.7628$, \texttt{Stitch-}$w32$ \textbf{$+0.7810$} with L0 $+0.2527$ and L4 $+0.6891$). Consistent with Proposition~\ref{prop:stitch_w}'s boundary condition, earliest layer L0 still plateaus at $+0.4531$ (Mamba-2-1.3B) and $+0.2527$ (RWKV-7-1.5B) because the 64-token distractor satisfies $\Delta_{\mathrm{upper}} \ge w$.
+
+\paragraph{Live 8,192-token Basque and English streaming (AMD RX 7900 XTX).}
+Across $T = 128 \to 512 \to 2{,}048 \to 8{,}192$ on 48L Mamba-2-1.3B, \texttt{Stitch-}$w32$ holds VRAM flat at $3{,}257.19 \to 3{,}258.92 \to 3{,}258.79 \to 3{,}259.80\,\text{MiB}$ ($3.18\,\text{GiB}$: $+19.3\text{--}22.5\,\text{MiB}$ over matched TBPTT-$w32$ and $+68.1\text{--}71.1\,\text{MiB}$ over 0-hop across paired suites; Figure~\ref{fig:stitch}B1--B2, Table~\ref{tab:stitch} bottom). Rather than claiming a wall-clock speedup over uncheckpointed TBPTT-$w32$ at $w=32$ without fused Triton kernels, \texttt{Stitch-}$w32$ runs both the $w$-step autograd graph and the parallel \texttt{no\_grad} $\Xi_t$ scan, trading $11\text{--}17\%$ uncontended throughput ($468.5\text{--}486.8$ vs.\ uncontended $541\text{--}571\,\text{tok/s}$ for TBPTT-$w32$, or $19\text{--}23\%$ raw on the $27.65$ run at $437.6\,\text{tok/s}$ which included two GPU-contended articles at $231\text{--}337\,\text{tok/s}$; uncontended median $476\,\text{tok/s}$) for unbounded intra-layer credit in flat $O(1)$ VRAM in $T$ and stronger perplexity at matched $w=32$ (Table~\ref{tab:stitch} also flags the contended $1.5\times 10^{-3}$ TBPTT-$w32$ run at $258.8\,\text{tok/s}$). All Basque comparisons below report 2-way Holm-adjusted paired $t$-tests ($p_{\text{Holm}}$) and 2-way Wilcoxon-Holm ($p_{w,\text{Holm}}$).
+
+\emph{130M un-reset Basque ($n=10$, $\mathrm{lr}=5\times 10^{-4}$):} \texttt{Stitch-}$w32$ reaches $88.75$ PPL ($4.48085$ NLL, Q4 $90.87$, $694.75\,\text{MiB}$, $1{,}050.5\,\text{tok/s}$), beating 0-hop ($93.52$ PPL) on 10/10 overall ($-0.0533$ nats, $p_{\text{Holm}} = 1.08\times 10^{-4}$) and in H2/Q4. Against \textbf{matched-$5\times 10^{-4}$ TBPTT-$w32$} ($92.48$ PPL, Q4 $98.07$), \texttt{Stitch-}$w32$ wins \textbf{10/10 overall} ($-0.0400$ nats / $-3.72$ PPL, $p_t = 5.19\times 10^{-4}$, $p_w = 0.00195$), 10/10 in Q1/H1, 8/10 in H2 ($p_t = 0.00481$), and \textbf{9/10 in Q4} ($-0.0719$ nats / $-7.20$ PPL, $p_t = 0.00717$, $p_w = 0.0137$). Against \textbf{dev-tuned $10^{-3}$ TBPTT-$w32$} ($89.18$ PPL, Q4 $87.09$), \texttt{Stitch-}$w32$ wins Q1/H1 (10/10), \textbf{ties overall} (6/10, $p_{\text{Holm}} = 0.590$), and \textbf{loses in Q4} (2/10, $p_t = 0.0183$), showing that the Q4 deficit vs.\ dev-tuned $w32$ reflects the $2\times$ LR difference rather than missing cross-layer credit.
+
+\emph{1.3B un-reset Basque ($n=10$):} Expanding Section~\ref{sec:gpu_1b_live}'s un-reset grid to include $1.5\times 10^{-3}$ shifted the dev optimum for 0-hop, TBPTT-$w32$, and \texttt{Stitch-}$w32$ to $1.5\times 10^{-3}$ (note that $d=0$ and TBPTT-$w4$ were tuned only on the original $[10^{-4}, 3\times 10^{-3}]$ grid where all arms selected $2.0\times 10^{-3}$, and were not re-evaluated at $1.5\times 10^{-3}$); Table~\ref{tab:stitch} reports both matched grids in full. At matched $\mathrm{lr}=1.5\times 10^{-3}$, \texttt{Stitch-}$w32$ reaches \textbf{27.65 PPL} (Q4 $25.41$, $437.6\,\text{tok/s}$, $3{,}258.89\,\text{MiB}$), beating 0-hop ($28.79$ PPL; 10/10, $p_{\text{Holm}} = 0.00175$) and TBPTT-$w32$ ($28.38$ PPL; 9/10 overall, 10/10 Q4, $p_{\text{Holm}} = 0.00320$), while 0-hop and $w32$ tie in Q1 ($3.3508$ vs.\ $3.3508$). At the original $\mathrm{lr}=2.0\times 10^{-3}$ grid, \texttt{Stitch-}$w32$ ($28.00$ PPL, Q4 $25.80$) beats 0-hop ($28.88$ PPL; 10/10, $p_{\text{Holm}} = 0.00672$) and \textbf{ties TBPTT-$w32$ overall} ($28.47$ PPL; 6/10, $p_{\text{Holm}} = 0.0712$) while leading in H2 (9/10) and Q4 (8/10). Un-reset \texttt{Stitch-}$w32$ still pays a Q1 transient vs.\ Frozen ($3.3515$ / $3.3837$ vs.\ $3.3304$ NLL).
+
+\emph{1.3B Reset-2048 Basque ($n=10$, $\mathrm{lr}=5\times 10^{-4}$):} \texttt{Stitch-}$w32$+r2048 reaches \textbf{25.83 PPL} (Q4 $25.62$, $468.5\,\text{tok/s}$, $3{,}258.86\,\text{MiB}$), beating TBPTT-$w32$+r2048 ($26.23$ PPL) on \textbf{10/10} ($-0.0154$ nats, $d_z = -2.96$, $p_{\text{Holm}} = 1.24\times 10^{-5}$) and 0-hop+r2048 ($25.92$ PPL) on \textbf{9/10} ($-0.00346$ nats, $d_z = -1.14$, $p_{\text{Holm}} = 0.00558$), trading $+71\,\text{MiB}$ VRAM and $-13.5\%$ throughput for a modest $-0.09$ PPL edge over 0-hop+r2048.
+
+\emph{1.3B English technical and codebase streaming ($n=6$, $\mathrm{lr}=1.0\times 10^{-3}$):} \texttt{Stitch-}$w32$ reaches $9.46$ overall PPL (Q4 $8.90$, $480.0\,\text{tok/s}$, $3{,}258.86\,\text{MiB}$; full test statistics in Table~\ref{tab:stitch}). Under 3-way Holm correction (Frozen, 0-hop, TBPTT-$w32$), it beats Frozen overall ($34.16$ PPL; 6/6, $p_{\text{Holm}} = 0.0412$, vs.\ $0.0550$ n.s.\ under Table~\ref{tab:ood8k_results}'s 4-way English family) and beats TBPTT-$w32$ in \textbf{H2} (6/6, 3-way $p_{\text{Holm}} = 0.0255$, 4-way $0.0382$) and \textbf{Q4} ($8.90$ vs.\ $9.73$, 6/6, 3-way $p_{\text{Holm}} = 0.00948$, 4-way $0.0126$). Its overall lead over TBPTT-$w32$ ($9.46$ vs.\ $9.89$, 5/6, $p_{\text{Holm}} = 0.0602$, $p_w = 0.0625$) and all comparisons against 0-hop ($10.55$ overall, $9.57$ Q4; overall 5/6 $p_{\text{Holm}} = 0.0602$, Q4 4/6 $p_t = 0.358$) remain \textbf{non-significant}.
+
+\paragraph{Exploratory 65,536-token continual-forgetting stress test.}
+To probe continual multi-domain streaming beyond single-document adaptation, Appendix~\ref{app:64k_stress} reports an exploratory $n=2$ stress test over disjoint 65,536-token four-segment streams (2,048 updates, flat $3.18\text{--}3.20\,\text{GiB}$ VRAM), comparing matched-LR \texttt{Stitch-}$w32$ against post-step diagonal Fisher damping (\texttt{DiagFisher}, Remark~\ref{rem:diag_fisher}). Because this probe is limited to $n=2$ streams, evaluates a $3\times$ higher nominal LR under \texttt{DiagFisher} (with a matched-LR 32k diagnostic confirming a retention-vs.-stability trade-off), calibrates on WikiText-2 validation, and yields $0\text{--}10\%$ verbatim needle exact match across $1\times$ and $5\times$ exposures, we isolate it in Appendix~\ref{app:64k_stress} rather than making inferential claims in the main text.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig6_stitch.pdf}
+  \caption{\textbf{RightLoRA-Stitch-$w$ induction alignment and live 8k streaming.} \textbf{A1--A2:} Layer-wise induction gradient cosines ($n=3$, 64-tok distractor; $\Delta_{\mathrm{upper}}$ denotes upper-layer storage lag): \texttt{Stitch-}$w32$ lifts 48L Mamba-2-1.3B L4 from $+0.02$ to $+0.83$ (mean $+0.89$) and 24L RWKV-7-1.5B to $+0.78$ while avoiding TBPTT-$w32$'s upper-layer drop ($-0.10$ at L21); L0 plateaus at $+0.45 / +0.25$ where $\Delta_{\mathrm{upper}} \ge w$. \textbf{B1--B2:} Live 48L 1.3B 8k streaming PPL (RX 7900 XTX, flat $3.18\,\text{GiB}$ VRAM; Frz denotes Frozen): \texttt{Stitch-}$w32$ beats 0-hop and TBPTT-$w32$ on matched $1.5\times 10^{-3}$ un-reset Basque ($27.65$, 10/10 and 9/10; original $2.0\times 10^{-3}$ grid ties $w32$ overall at 6/10, $p_{\text{Holm}}=0.0712$) and Reset-2048 Basque ($25.83$, 9/10 vs.\ 0-hop and 10/10 vs.\ $w32$), and beats TBPTT-$w32$ on English Q4 ($8.90$, 6/6, $p_{\text{Holm}}=0.0095$; overall and vs.\ 0-hop Q4 4/6 non-significant).}
+  \label{fig:stitch}
+\end{figure}
+
+\input{tables/tab14_stitch}
+\clearpage
+
+% ==============================================================================
+\section{Limitations and Reproducibility}
+\label{sec:limitations}
+% ==============================================================================
+
+\paragraph{Limitations.}
+RightLoRA has seven main limitations:
+\begin{enumerate}
+  \item \textbf{Right-action value paths, bypass placement, and serving tax:} Theorem~\ref{thm:right_action} covers right-action value paths only, not key/gate/query projections (bounded analytically in Theorem~\ref{thm:multilayer_bias}(c)), softmax attention, or left-diagonal/Hadamard SSMs such as Mamba-1 and Griffin (Theorem~\ref{thm:commutant}). Linear-value layers (GLA, GDN, mLSTM, RWKV-7 L0) merge with 0.0\% serving tax, whereas post-activation bypass layers (Mamba-2 after \texttt{conv1d+SiLU}, RWKV-7 L1+ after \texttt{v\_first}) retain an unmerged rank-8 side-add ($\approx 0.06\text{--}0.43\%$ of full-block inference FLOPs across 0.1B--1.5B, $0.18\%$ at 1.3B, matching unmerged INT4/FP8 LoRA serving; Remark~\ref{rem:serving_tax}).
+  \item \textbf{0-hop cross-layer approximation and \texttt{Stitch-}$w$ boundary condition in deep nonlinear stacks:} Under pure 0-hop truncation, top-layer credit is exact and upper-half alignment stays high ($+0.926\text{--}{+0.952}$ prose across 1.3B/1.5B, $+0.954\text{--}{+0.995}$ on primary induction layers), yet earliest-layer induction cosines drop to $+0.099 / {+0.206}$ (L0) at 130M/0.1B and $+0.022$ (L4; L0 $+0.118$) / $+0.010$ (L0) at 1.3B/1.5B, giving no earliest-layer advantage over $d=0$ on induction. Theorem~\ref{thm:multilayer_bias}(b) shows that exact multi-hop credit through nonlinear blocks forfeits row compression. \texttt{RightLoRA-Stitch-}$w$ (Proposition~\ref{prop:stitch_w}) lifts induction alignment (48L 1.3B all-layer $+0.695 \to +0.891$, L4 $+0.021 \to +0.828$ in GPU fp32 vs.\ $+0.022$ CPU fp32) at $O(w)$ chunk memory ($O(1)$ in $T$), yet still omits cross-layer paths whose upper-layer storage lag satisfies $\Delta_{\mathrm{upper}} \ge w$ (L0 plateaus at $+0.453 / +0.253$ for a 64-token distractor at $w=32$).
+  \item \textbf{Architectural micro-bypasses and online weight drift:} Pretrained checkpoints can contain small cross-step pathways outside the matrix state (RWKV-7 top-FFN \texttt{time\_shift}: $3.16\text{--}3.48\times 10^{-3}$ fp64 deviation; Mamba-2 $D_{\mathrm{skip},m}$ excluded by default). Exactness also holds strictly at fixed weights; continual updates introduce standard RTRL forward-state drift.
+  \item \textbf{Frozen-$B_r$ expressivity trade-off and SVD-$B_r$ failure under OOD shift:} Freezing $B_r$ is required for $O(Mrk)$ compression (Section~\ref{sec:ablations}, D3); unfreezing $B_r$ with exact $O(M d_{\mathrm{in}} k)$ traces adds $+7.9\text{--}{+8.4}$ MQAR points at $D=64$ but increases trace RAM by $d_{\mathrm{in}}/r$. Initializing frozen $B_r$ via English-pretrained $W_v$ SVD degrades un-reset 1.3B Basque adaptation by $+4.00$ PPL (random $B_r$ wins 10/10, 6-way $p_{\text{Holm}} = 0.00259$).
+  \item \textbf{Kernel fusion, scale, and checkpointing trade-offs:} All GPU benchmarks (including \texttt{Stitch-}$w$, whose Triton kernel compatibility is structural/API-level only) use vectorized PyTorch chunkwise matmuls rather than custom fused Triton kernels, which remain future work alongside live weight-loaded adaptation beyond 1.3B (our 64L 7B-shape benchmark excludes frozen weights). On un-reset 1.3B Basque, 0-hop RightLoRA's cost edge over uncheckpointed TBPTT-$w32$ is modest ($7.3\%$ speed, $1.5\%$ VRAM; under Reset-2048, uncontended $w32$+r2048 runs slightly faster at $555$ vs.\ $541.7\,\text{tok/s}$), while \texttt{Stitch-}$w32$ adds $11\text{--}17\%$ uncontended ($19\text{--}23\%$ raw on the contended $27.65$ run) throughput overhead and $+19.3\text{--}22.5\,\text{MiB}$ VRAM over matched TBPTT-$w32$; dense every-token streaming runs $\approx 3\times$ slower than frozen inference. Larger-segment gradient checkpointing ($C_{\text{sub}}=128/256$) fits $w=8{,}192$ in $9.1\text{--}10.7\,\text{GiB}$ ($2.93\text{--}3.46\times$ the $3{,}183\,\text{MiB}$ same-session RightLoRA baseline, deferring updates until window end while running $1.79\times / 2.94\times$ faster offline via larger chunks). Non-overlapping TBPTT-$w128$ degrades due to $4\times$ fewer updates.
+  \item \textbf{Empirical failure boundaries across Basque, English, and 64k streams:} On short in-distribution Basque (RWKV-7-0.1B-World), no online arm beats Frozen. On 8k Basque streams, 0-hop RightLoRA beats matched TBPTT-$w32$ under 1.3B 2,048-token resets (10/10, $p_{\text{Holm}}=1.75\times 10^{-4}$) and in 130M pre-collapse Q1 at matched $5\times 10^{-4}$ (10/10, $p_t = 1.96\times 10^{-5}$), yet ties matched $w32$ overall under un-reset collapse at both 130M ($93.52$ vs.\ $92.48$, $p_t=0.222$) and 1.3B (where 0-hop pays a Q1 transient) and trails dev-tuned $10^{-3}$ $w32$ at 130M ($89.18$). Adding \texttt{Stitch-}$w32$ beats both 0-hop and matched $w32$ on 130M Basque ($88.75$ vs.\ $92.48$, 10/10 overall and 9/10 Q4), matched $1.5\times 10^{-3}$ un-reset 1.3B Basque ($27.65$, 10/10 and 9/10; $d=0$ and $w4$ were not re-tested at $1.5\times 10^{-3}$), and Reset-2048 Basque ($25.83$, 9/10 and 10/10, a modest $-0.09$ PPL edge over 0-hop at $-13.5\%$ speed), yet ties $w32$ overall on the original $2.0\times 10^{-3}$ 1.3B grid ($p_{\text{Holm}}=0.0712$), ties dev-tuned $10^{-3}$ $w32$ overall at 130M while losing Q4 ($2/10, p_t=0.0183$), and on $n=6$ English beats $w32$ in H2/Q4 (6/6, 3-way $p_{\text{Holm}} \le 0.0255$, 4-way $\le 0.0382$) while overall comparisons ($p_{\text{Holm}}=0.0602$, $p_w=0.0625$) and Q4 vs.\ 0-hop ($4/6, p_t=0.358$) remain non-significant. Finally, the exploratory $n=2$ 65,536-token \texttt{DiagFisher} stress test isolated in Appendix~\ref{app:64k_stress} uses $3\times$ nominal LR (with our 32k matched-LR diagnostic proving a retention-vs.-WT2 trade-off), calibrates on in-distribution WikiText-2 validation, and yields $0\text{--}10\%$ verbatim EM on both $1\times$ and $5\times$ needles.
+  \item \textbf{CodeLM rare-token \texttt{ret\_acc} deficit:} Persistent $\Xi_t$ beats Block-BPTT on overall CodeLM BPT via cross-block carryover, yet trails Block-BPTT on 4\%-frequency exact-match \texttt{ret\_acc}; resetting $\Xi_t$ at boundaries partially narrows this gap.
+\end{enumerate}
+
+\paragraph{Reproducibility and artifact availability.}
+All six core \path{src/rightlora/} package files (\path{configs/protocol_rightlora.json}) are SHA-256-locked. Earlier Sections~\ref{sec:suite2}--\ref{sec:english_1b} logs record the pre-rename \path{src/ralora/} digests prior to a single consolidation update that applied (i) a surgical \texttt{mlstm\_xlstm}-only stabilization fix in \path{cells.py} (re-run in the Section~\ref{sec:suite1} exactness log, which verifies all 6/6 post-rename digests) and (ii) a zero-math mechanical package rename (\texttt{ralora} $\to$ \texttt{rightlora}, \texttt{wrap\_right\_action\_lora} $\to$ \texttt{wrap\_rightlora}, \texttt{RALORA\_EXPORT} $\to$ \texttt{RIGHTLORA\_EXPORT}) across \path{__init__.py}, \path{adapters.py}, \path{fast_cpp.py}, and \path{rightlora_avx2_kernel.cpp} (\path{verify.py} is byte-identical); Table~\ref{tab:protocol_and_lrs} lists both pre-rename and post-rename digests verbatim alongside the three Section~\ref{sec:stitch_and_64k} extension module digests (\path{evidence_map.json}). Every figure, table, and numerical claim (including Proposition~\ref{prop:stitch_w}'s fp64 checks, the 130M matched-$5\times 10^{-4}$ control, and the 32k matched-LR diagnostic) is generated deterministically from sealed JSON logs and checked by an automated verification script mapping every reported number to its source log. Full source code, the reproduction guide (\path{REPRODUCE.md}), core hash changelog (\path{docs/CORE_HASH_CHANGELOG.md}), and sealed JSON logs are released under the MIT license at \url{https://github.com/SamCousinsGB/rightlora}.
+
+\paragraph{AI-assistance and reproducibility disclosure.}
+Large language model (LLM) coding and writing assistants were used during software implementation, manuscript drafting, and automated adversarial auditing of prose, citations, and numerical tables. All research questions, theoretical framing, experimental protocols, mathematical proofs, and final scientific claims were directed, verified, and approved by the human author, with every empirical number deterministically cross-checked against sealed JSON logs alongside the core SHA-256 locks (Sections~\ref{sec:suite1}--\ref{sec:english_1b}) and recorded Section~\ref{sec:stitch_and_64k} extension module digests.
+
+\section*{Broader Impact Statement}
+Constant-memory online adaptation lowers the hardware barrier for private, on-device personalization of recurrent language models on edge CPUs and single consumer GPUs without uploading user streams to cloud servers. Continual test-time weight updates also carry dual-use risks, including drift away from safety alignment or adversarial streams steering plastic adapters. Because RightLoRA restricts plasticity to a small rank-$r$ value adapter ($A_r$: $0.117\%$ of unique parameters on Mamba-2-1.3B, $0.229\%$ on Mamba-2-130M, $0.039\%$ on RWKV-7-0.1B) while keeping base weights and $B_r$ frozen, deployments can bound norm drift, audit adapter deltas, or reset $A_r \leftarrow 0$ at any time to restore exact frozen behavior.
+
+\bibliography{references}
+\bibliographystyle{tmlr}
+
+% ==============================================================================
+% APPENDICES
+% ==============================================================================
+\clearpage
+\appendix
+
+\section{Complete Proofs of Theorems 1--4 and Proposition 1}
+\label{app:proofs}
+
+\subsection{Proof of Theorem~\ref{thm:right_action} (Right-Action Value-Path Factorization)}
+\label{app:proof_thm1}
+
+\begin{proof}
+Fix head $m \in \{1, \dots, M\}$ and suppress the subscript $m$. Let $H_t^{(0)} \in \mathbb{R}^{P \times k}$ denote the baseline trajectory obtained from \eqref{eq:right_action_state}--\eqref{eq:lorafa_val} with $A_r = 0$:
+\begin{equation*}
+H_0^{(0)} = H_0,
+\qquad
+H_t^{(0)} = \lambda_t H_{t-1}^{(0)} A_t + v_t^{(0)} b_t^\top \quad (t \ge 1).
+\end{equation*}
+By hypothesis, $H_0$, $B_r$, and $\{u_t, v_t^{(0)}, \lambda_t, A_t, b_t, q_t\}_{t=1}^T$ are independent of $A_r$, so both $H_t^{(0)}$ and $\Xi_t$ in \eqref{eq:xi_recurrence} are independent of $A_r$.
+
+\paragraph{Part 1 (Exact affine state decomposition).}
+We prove $H_t = H_t^{(0)} + A_r \Xi_t$ by induction on $t \ge 0$. At $t = 0$, $\Xi_0 = 0_{r \times k}$ gives $H_0 = H_0^{(0)} + A_r \Xi_0$. Assuming the identity at $t - 1$, substituting $H_{t-1} = H_{t-1}^{(0)} + A_r \Xi_{t-1}$ and $v_t = v_t^{(0)} + A_r z_t$ into \eqref{eq:right_action_state} yields
+\begin{align*}
+H_t
+&= \lambda_t \big(H_{t-1}^{(0)} + A_r \Xi_{t-1}\big) A_t + \big(v_t^{(0)} + A_r z_t\big) b_t^\top \\
+&= \big(\lambda_t H_{t-1}^{(0)} A_t + v_t^{(0)} b_t^\top\big)
+   + A_r \big(\lambda_t \Xi_{t-1} A_t + z_t b_t^\top\big)
+= H_t^{(0)} + A_r \Xi_t,
+\end{align*}
+using linearity, commutativity of scalar $\lambda_t$ with $A_r$, and associativity $(A_r \Xi_{t-1}) A_t = A_r (\Xi_{t-1} A_t)$. Differentiating with respect to $(A_r)_{p,j}$ gives
+\begin{equation*}
+\frac{\partial H_t}{\partial (A_r)_{p,j}} = (e_p e_j^\top) \Xi_t = e_p (\Xi_t)_{j,:} \in \mathbb{R}^{P \times k}.
+\end{equation*}
+
+\paragraph{Part 2 (Exact BPTT gradient equivalence).}
+Right-multiplying by $q_t$ yields $y_t = H_t^{(0)} q_t + A_r (\Xi_t q_t)$, so $\frac{\partial y_t}{\partial (A_r)_{p,j}} = e_p (\Xi_t q_t)_j$. Because $\ell_t$ depends on $\{H_s\}_{s \le t}$ solely through $y_t$, the chain rule gives $\frac{\partial \ell_t}{\partial (A_r)_{p,j}} = g_t^\top e_p (\Xi_t q_t)_j = (g_t)_p (\Xi_t q_t)_j$, i.e., $\frac{\partial \ell_t}{\partial A_r} = g_t (\Xi_t q_t)^\top$. Summing over $t = 1, \dots, T$ yields \eqref{eq:exact_grad}, which by linearity of differentiation equals $\nabla_{A_r}^{\mathrm{BPTT}} \sum_{t=1}^T \ell_t$.
+
+\paragraph{Part 3 (Memory and matrix-free instantiation).}
+Storing $\{\Xi_{m,t}\}_{m=1}^M$ uses $M r k$ scalars, independent of $T$, $d_{\mathrm{in}}$, and $P$, vs.\ $M P r k$ for row-decoupled traces and $M P^2 r k$ for dense RTRL. For the five architectures in Table~\ref{tab:right_action_family}, each trace update executes in $O(rk)$ operations:
+\begin{itemize}
+\item \emph{Mamba-2 / SSD:} $A_t = I_k$, $\lambda_t = \alpha_t$, $b_t = \Delta_t B_t$ gives $\Xi_t = \alpha_t \Xi_{t-1} + z_t (\Delta_t B_t)^\top$.
+\item \emph{GLA:} $\lambda_t = 1$, $A_t = \mathrm{diag}(\gamma_t)$, $b_t = k_t$ gives $\Xi_t = \Xi_{t-1} \odot (\mathbf{1}_r \gamma_t^\top) + z_t k_t^\top$.
+\item \emph{Gated DeltaNet:} $\lambda_t = \alpha_t$, $A_t = I_k - \beta_t \hat{k}_t \hat{k}_t^\top$, $b_t = \beta_t \hat{k}_t$. With $p_t := \Xi_{t-1} \hat{k}_t \in \mathbb{R}^r$, $\Xi_t = \alpha_t \Xi_{t-1} + \beta_t (z_t - \alpha_t p_t) \hat{k}_t^\top$.
+\item \emph{RWKV-7 ``Goose'':} $\lambda_t = 1$, $A_t = \mathrm{diag}(\mathbf{w}_t) - \hat{\kappa}_t (a_t \odot \hat{\kappa}_t)^\top$, $b_t = \tilde{k}_t$. With $p_t := \Xi_{t-1} \hat{\kappa}_t$, $\Xi_t = \Xi_{t-1} \odot (\mathbf{1}_r \mathbf{w}_t^\top) - p_t (a_t \odot \hat{\kappa}_t)^\top + z_t \tilde{k}_t^\top$.
+\item \emph{mLSTM / xLSTM:} Under log-domain stabilization $\tilde{m}_t = \max(\log f_t + \tilde{m}_{t-1}, \log i_t)$, $\tilde{f}_t = \exp(\log f_t + \tilde{m}_{t-1} - \tilde{m}_t)$, $\tilde{i}_t = \exp(\log i_t - \tilde{m}_t)$, the state obeys $C_t = \tilde{f}_t C_{t-1} + \tilde{i}_t v_t k_t^\top$ ($A_t = I_k, \lambda_t = \tilde{f}_t, b_t = \tilde{i}_t k_t$). Both the normalizer $n_t = \tilde{f}_t n_{t-1} + \tilde{i}_t k_t$ and stabilized query $\tilde{q}_t = q_t / \max(|n_t^\top q_t|, \exp(-\tilde{m}_t))$ (\citealp{beck2024xlstm}, Appendix~A.3 Eqs.~77 and~84) are independent of $v_t$ and hence of $A_r$, so $y_t = C_t \tilde{q}_t$ satisfies Part~2 identically (as does any $v_t$-independent floor $\tau_t$).
+\end{itemize}
+Evaluating $\Xi_t q_t$ ($O(rk)$) and $g_t (\Xi_t q_t)^\top$ ($O(Pr)$) across $M$ heads yields $O(M r k + M P r)$ per step.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:commutant} (Necessity via Commutant and Krylov Characterization)}
+\label{app:proof_thm2}
+
+\begin{proof}
+Unrolling \eqref{eq:bilateral_state} from $H_0 = 0$ gives
+\begin{equation}
+\label{eq:bilateral_unroll}
+H_t^{\mathrm{lin}}(W)
+= \sum_{s=1}^t \left(\prod_{\tau=s+1}^t \Lambda_\tau\right) W z_s b_s^\top \left(\prod_{\tau=s+1}^t A_\tau\right),
+\end{equation}
+with left product $\Lambda_t \cdots \Lambda_{s+1}$ and right product $A_{s+1} \cdots A_t$.
+
+\paragraph{Part 1 (Commutant iff).}
+Sufficiency ($\Leftarrow$) follows from Theorem~\ref{thm:right_action} with $\Lambda_t = \lambda_t I_P$. For necessity ($\Rightarrow$), fix $t \ge 2$ and suppose $\frac{\partial H_t}{\partial W_{p,j}} = e_p (\Xi_t)_{j,:}$ for all $p, j$ and inputs. Because $H_t(W)$ is affine in $W$, $\frac{\partial H_t}{\partial W_{p,j}} = H_t^{\mathrm{lin}}(e_p e_j^\top)$. Setting $z_s = 0$ ($s \ne t-1$), $z_{t-1} = e_j$, $b_{t-1} \ne 0$, and $A_t = I_k$ yields $(\Lambda_t e_p) b_{t-1}^\top = e_p (\Xi_t)_{j,:}$ for all $p$. Right-multiplying by $b_{t-1} / \|b_{t-1}\|_2^2$ gives $\Lambda_t e_p = \lambda_t e_p$ with $\lambda_t := \frac{(\Xi_t)_{j,:} b_{t-1}}{\|b_{t-1}\|_2^2}$ independent of $p$, hence $\Lambda_t = \lambda_t I_P$. Equivalently, for $r = P$, $\Lambda_t W = W \tilde{\Lambda}_t$ for all $W \in \mathbb{R}^{P \times P}$ forces $\tilde{\Lambda}_t = \Lambda_t$ ($W = I_P$), so $\Lambda_t$ lies in the center $\mathbb{R} \cdot I_P$.
+
+\paragraph{Part 2 (Generic fixed-$W$ subspace obstruction and Krylov rank growth).}
+Fix $1 \le r < P$ and suppose $\Lambda_2 \notin \mathbb{R} \cdot I_P$. Then there exists $v \in \mathbb{R}^P \setminus \{0\}$ such that $v$ and $\Lambda_2 v$ are linearly independent (otherwise $\Lambda_2 v = \mu(v) v$ for all $v \ne 0$, and linearity on $v_1 + v_2$ forces constant $\mu$, contradicting $\Lambda_2 \notin \mathbb{R} \cdot I_P$). Extending $\{v, \Lambda_2 v\}$ to a basis $\{v, \Lambda_2 v, u_3, \dots, u_P\}$ and setting $W^\star := [v, u_3, \dots, u_{r+1}] \in \mathbb{R}^{P \times r}$ gives $\mathrm{rank}([W^\star \;\; \Lambda_2 W^\star]) \ge r + 1$. Setting $z_2 = 0$, $A_2 = I_k$, $b_1 \ne 0$ at $t = 2$ gives $H_2^{\mathrm{lin}}(W) = \Lambda_2 W z_1 b_1^\top$. Admitting $H_2^{\mathrm{lin}}(W) = W \Xi_2(W)$ for all $z_1 \in \mathbb{R}^r$ requires $\Lambda_2(\mathrm{col}(W)) \subseteq \mathrm{col}(W)$; for any matrix $W$ of rank $\le r$, this implies every $(r+1) \times (r+1)$ minor of $[W \;\; \Lambda_2 W]$ vanishes (and is equivalent when $W$ has full column rank $r$). Because at least one such minor is nonzero at $W^\star$, the bad set of $W$ admitting exact compression is contained in a proper Zariski-closed algebraic subset of $\mathbb{R}^{P \times r}$, hence has Lebesgue measure zero.
+
+Finally, let $\Lambda_t \equiv \Lambda = \mathrm{diag}(\mu_1, \dots, \mu_P)$ have $G$ distinct diagonal values $\tilde{\mu}_1, \dots, \tilde{\mu}_G$, partitioning $\{1, \dots, P\}$ into blocks $I_1, \dots, I_G$. Let $w_j := W e_j \in \mathbb{R}^P$ and let $w_j^{(g)}$ be its projection onto block $I_g$. For generic $W$, every $w_j^{(g)} \ne 0$, so $\{w_j^{(1)}, \dots, w_j^{(G)}\}$ are pairwise orthogonal and linearly independent. Setting $A_t = I_k$ and injecting impulses $z_s = e_j$ with linearly independent write keys $b_{s_1}, \dots, b_{s_k} \in \mathbb{R}^k$ at separated steps gives responses spanning $\Lambda^{t-1} w_j b_c^\top = \sum_{g=1}^G \tilde{\mu}_g^{\,t-1} w_j^{(g)} b_c^\top$. Since the $G \times G$ Vandermonde matrix $[\tilde{\mu}_g^{\,t-1}]_{t,g=1}^G$ is invertible, the reachable linear response space for input coordinate $j$ equals $\mathrm{span}\{w_j^{(g)} b_c^\top : 1 \le g \le G,\, 1 \le c \le k\}$ of dimension $G k$ (via Hankel/reachability rank). Across all $r$ columns of generic $W$, each block subspace $\mathrm{span}\{w_j^{(g)}\}_{j=1}^r \subseteq \mathbb{R}^{|I_g|}$ has generic dimension $\min(|I_g|, r)$, and orthogonality across blocks gives $\dim \mathrm{span}\{w_j^{(g)}\}_{j,g} = \sum_{g=1}^G \min(|I_g|, r)$ (which equals $\min(P, G r)$ for uniform block sizes $|I_g| = P/G$, and equals $P$ whenever $G = P$ or $\max_g |I_g| \le r$), so any exact time-invariant left-factor representation $H_t^{\mathrm{lin}}(W) = \widetilde{W} \widetilde{\Xi}_t$ requires at least $\sum_{g=1}^G \min(|I_g|, r)$ left columns. For exact sensitivities $\frac{\partial (H_t)_{p,:}}{\partial W_{p',j}} = \delta_{p,p'} \Xi_{p,j,t}$, each distinct block $I_g$ obeys a shared scalar recurrence $\Xi^{(g)}_{j,t} = \tilde{\mu}_g \Xi^{(g)}_{j,t-1} A_t + (z_t)_j b_t^\top \in \mathbb{R}^{1 \times k}$, giving $O(M G r k)$ trace scalars across $M$ heads; when $G = P$ (Mamba-1, Griffin), this equals $\Theta(M P r k)$ with zero compression in $P$.
+\end{proof}
+
+\subsection{Formal Statement of Theorem~\ref{thm:multilayer_bias}(b)--(c) and Proof}
+\label{app:proof_thm3}
+
+Before proving Theorem~\ref{thm:multilayer_bias}, we state the full quantitative bounds of Part~(c) omitted from Section~\ref{sec:thm3} for brevity:
+\begin{itemize}
+\item \emph{Recurrent-gated / parameter-dependent key-gate bound:} Suppose $(\lambda_t, A_t, b_t, q_t)$ in a single right-action head also depend on a plastic parameter $\theta$ through $u_t$ with $\left\|\frac{d u_t}{d\theta}\right\|_2 \le \bar{Q}$, $\|H_s\|_F \le \bar{H}$ for all $s \le T$, $\|v_t\|_2 \le \bar{v}$, $|\lambda_t|\|A_t\|_2 \le \bar{\rho} < 1$, and Lipschitz bounds $\left|\frac{d \lambda_t}{d\theta}\right|\|A_t\|_2 + |\lambda_t|\left\|\frac{d A_t}{d\theta}\right\|_2 \le C_A \bar{Q}$, $\left\|\frac{d b_t}{d\theta}\right\|_2 \le C_b \bar{Q}$, and $\left\|\frac{d q_t}{d\theta}\right\|_2 \le C_q \bar{Q}$. Then the sensitivity error $F_t := \frac{d H_t}{d\theta} - \widehat{\mathcal{S}}_t$ obeys $\|F_t\|_F \le \varepsilon_t$ with $\varepsilon_t = \rho_t \varepsilon_{t-1} + \eta_t$ ($\rho_t = |\lambda_t|\|A_t\|_2$, $\eta_t = \|\Delta_t^{\mathrm{gate}}\|_F$, $\varepsilon_0 = 0$) and the horizon-independent per-step bound
+\begin{equation}
+\label{eq:gate_bias_bound}
+\|F_t\|_F \le \frac{(C_A \bar{H} + C_b \bar{v}) \bar{Q}}{1 - \bar{\rho}},
+\qquad
+\left|\frac{d \ell_t}{d\theta} - \widehat{\frac{d \ell_t}{d\theta}}\right|
+\le \bar{g}\left(\frac{\bar{q}(C_A \bar{H} + C_b \bar{v})}{1 - \bar{\rho}} + C_q \bar{H}\right)\bar{Q}
+\end{equation}
+whenever $\|g_t\|_2 \le \bar{g}$ and $\|q_t\|_2 \le \bar{q}$.
+\item \emph{Idealized 2-layer cross-layer adjoint bound:} For a 2-layer stack ($\ell = 1, L = 2$) with memoryless inter-layer blocks, contraction $\bar{\rho}_2 < 1$, $\|g_{m',t}^{(2)}\|_2 \|q_{m',t}^{(2)}\|_2 \le \bar{g}_2 \bar{q}_2$, and write Jacobian $\left\|\frac{\partial H_{m',s}^{(2)}}{\partial y_{m,s}^{(1)}}\right\|_{2 \to F} \le J_{1 \to 2}$, the per-step adjoint gap is uniformly bounded by
+\begin{equation}
+\label{eq:cross_layer_bound}
+\left\|\tilde{g}_{m,s}^{(1)} - g_{m,s}^{(1)}\right\|_2 \le \frac{M_2 J_{1 \to 2} \bar{g}_2 \bar{q}_2 \bar{\rho}_2}{1 - \bar{\rho}_2}.
+\end{equation}
+\end{itemize}
+
+\begin{proof}[Proof of Theorem~\ref{thm:multilayer_bias}]
+We prove Parts~(a), (b), and~(c) in turn.
+
+\paragraph{Part (a) (Exact 1-hop cross-layer factorization under linear mixing).}
+By Theorem~\ref{thm:right_action}, $y_{m,t}^{(\ell)} = y_{m,t}^{(\ell,0)} + A_{r,m}^{(\ell)} (\Xi_{m,t}^{(\ell)} q_{m,t}^{(\ell)})$. Substituting into $v_{m',t}^{(\ell+1)} = \sum_{m=1}^{M_\ell} U_{m',m} y_{m,t}^{(\ell)} + \tilde{v}_{m',t}^{(\ell+1)}$ gives
+\begin{equation*}
+v_{m',t}^{(\ell+1)}
+= v_{m',t}^{(\ell+1,0)} + \sum_{m=1}^{M_\ell} U_{m',m} A_{r,m}^{(\ell)} \big(\Xi_{m,t}^{(\ell)} q_{m,t}^{(\ell)}\big),
+\qquad
+v_{m',t}^{(\ell+1,0)} := \sum_{m=1}^{M_\ell} U_{m',m} y_{m,t}^{(\ell,0)} + \tilde{v}_{m',t}^{(\ell+1)}.
+\end{equation*}
+By induction on $t \ge 0$ (base case $\Psi_{m',m,0} = 0$), associativity of left multiplication by time-invariant $U_{m',m} A_{r,m}^{(\ell)}$ with right multiplication by $\lambda_{m',t}^{(\ell+1)} A_{m',t}^{(\ell+1)}$ gives $H_{m',t}^{(\ell+1)} = H_{m',t}^{(\ell+1,0)} + \sum_{m=1}^{M_\ell} U_{m',m} A_{r,m}^{(\ell)} \Psi_{m',m,t}$ and hence $y_{m',t}^{(\ell+1)} = y_{m',t}^{(\ell+1,0)} + \sum_{m=1}^{M_\ell} U_{m',m} A_{r,m}^{(\ell)} (\Psi_{m',m,t} q_{m',t}^{(\ell+1)})$. Differentiating $\ell_t$ along any perturbation $\Delta A \in \mathbb{R}^{P_\ell \times r}$ of $A_{r,m}^{(\ell)}$ yields
+\begin{equation*}
+\sum_{m'=1}^{M_{\ell+1}} \big(g_{m',t}^{(\ell+1)}\big)^\top U_{m',m} \Delta A \big(\Psi_{m',m,t} q_{m',t}^{(\ell+1)}\big)
+= \mathrm{tr}\!\left(\Delta A^\top \sum_{m'=1}^{M_{\ell+1}} \big(U_{m',m}^\top g_{m',t}^{(\ell+1)}\big)\big(\Psi_{m',m,t} q_{m',t}^{(\ell+1)}\big)^\top\right),
+\end{equation*}
+proving \eqref{eq:grad_1hop}. Storing $\{\Psi_{m',m,t}\}$ uses $M_{\ell+1} M_\ell r k_{\ell+1}$ scalars versus $M_{\ell+1} P_{\ell+1} k_{\ell+1} \cdot M_\ell P_\ell r$ uncompressed ($P_\ell P_{\ell+1}$-fold reduction).
+
+\paragraph{Part (b) (Representation lower bound under pointwise nonlinearities).}
+\emph{1. Static path-sum representation:} Consider a chain of $h + 1$ right-action layers of uniform width $N = M P$ with head map $m(j) \in \{1, \dots, M\}$, where a scalar parameter $\theta$ in layer 1 enters neuron $p$ with sensitivity $\xi_t^{(1)} := \partial y_{p,t}^{(1)} / \partial \theta$, and layer $s+1$ receives $W_m^{(s+1)} \phi(y_t^{(s)})$ plus exogenous bias offsets. Unrolling the chain rule over $s = 1, \dots, h$ yields the exact path-sum expansion
+\begin{equation}
+\label{eq:path_expansion}
+\frac{\partial H_{m,t}^{(h+1)}}{\partial \theta}
+= \sum_{j_2=1}^N \cdots \sum_{j_h=1}^N
+  \left(\big(W_m^{(h+1)}\big)_{:, j_h} \left[\prod_{s=2}^{h-1} W_{j_{s+1}, j_s}^{(s+1)}\right] W_{j_2, p}^{(2)}\right)
+  \mathcal{E}_{m, (j_2, \dots, j_h), t},
+\end{equation}
+where each path kernel $\mathcal{E}_{m, \mathbf{j}, t} \in \mathbb{R}^{1 \times k}$ obeys the nested recurrence driven by $\phi'(y_{j_s,t}^{(s)})$. The $M N^{h-1}$ weight-monomial vectors $\mu_{m,\mathbf{j}}$ in \eqref{eq:path_expansion} are distinct multilinear monomials in the entries of $(W^{(2)}, \dots, W^{(h+1)})$, hence linearly independent as polynomial maps of the weights. Because $\phi$ is $C^1$ and non-affine, there exist $a_0 \ne a_1$ with $\phi'(a_0) \ne \phi'(a_1)$; with exogenous bias offsets allowing each neuron $j_s$ to attain $a_0$ or $a_1$ across distinct steps, the $M N^{h-1}$ path kernels are linearly independent over trajectories. Thus, within the restricted representation class of static weight-polynomial combinations of path kernels, representing \eqref{eq:path_expansion} requires $M N^{h-1}$ kernels (whereas standard weight-absorbing RTRL avoids this expansion at polynomial $O(N k |\theta|)$ cost).
+
+\emph{2. Weight-absorbing exactness frontier:} Write $\phi_t^{(s)} := \phi(y_t^{(s)})$, partition inter-layer maps into head blocks $W_{m',m}^{(s+1)} \in \mathbb{R}^{P_{s+1} \times P_s}$, and let $J_{m,t}^{(s)} := \partial \phi(y_{m,t}^{(s)}) / \partial y_{m,t}^{(s)} \in \mathbb{R}^{P_s \times P_s}$ be the head-$m$ Jacobian. When inter-layer weights may be absorbed, preserving a time-invariant left-factor state of size $O(\prod_{s=2}^{h+1} M_s)$ for generic full-rank head maps requires $W_{m',m}^{(s+1)} J_{m,t}^{(s)} W_m^{(s)} = c_{m',m,t} U_{m',m}$ for all $t$ (with $W_m^{(s)} \in \mathbb{R}^{P_s \times P_s}$ generic full-rank). Because $W_{m',m}^{(s+1)}$ and $W_m^{(s)}$ are generic full-rank (with $P_{s+1} \ge P_s$, e.g., uniform $P_s = P$), this holds for all $t$ iff $\{J_{m,t}^{(s)}\}_t \subseteq \mathbb{R} \cdot J_m^{(s)}$ lies in a one-dimensional subspace per head block (absorbing $J_m^{(s)}$ into $U_{m',m}$). For a pointwise map $\phi$ (for $P_s \ge 2$ with some uniform state satisfying $\phi'(a) \ne 0$ for non-constant $\phi$) evaluated across trajectories containing uniform head states ($y_{m,t}^{(s)} \in \mathbb{R} \cdot \mathbf{1}_{P_s}$, where $J_{m,t}^{(s)}$ is scalar), this forces $J_{m,t}^{(s)} \in \mathbb{R} \cdot I_{P_s}$ for all $t$ and hence $\phi$ affine. For non-affine pointwise $\phi$ with $\theta$-independent keys, a single cross-layer hop ($h=1$) writes $(W_{m',m}^{(\ell+1)})_{:,p} \phi'(y_{m,p,t}^{(\ell)}) (\Xi_{m,t}^{(\ell)} q_{m,t}^{(\ell)})_j (b_{m',t}^{(\ell+1)})^\top$: each column $(W_{m',m}^{(\ell+1)})_{:,p}$ is fixed, so exact 1-hop tracking needs $M_{\ell+1} M_\ell P_\ell r k_{\ell+1} = M_{\ell+1} N_\ell r k_{\ell+1}$ scalars across the layer ($M_{\ell+1} P_\ell r k_{\ell+1}$ per source head $m$, losing the $P_\ell$ compression factor while retaining $P_{\ell+1}$). From the second hop onward ($h \ge 2$), distinct $\phi'(y_{j,t}^{(2)})$ values across $t = 1, \dots, P$ cause generic $W_m^{(3)} \mathrm{diag}(\phi'(y_t^{(2)})) W_{:,p}^{(2)}$ to sweep out all of $\mathbb{R}^P$, losing all row compression and reverting to the $O(N k |\theta|)$ full-Jacobian scaling of weight-absorbing RTRL.
+
+\paragraph{Part (c) (Analytic Lipschitz bias bounds).}
+\emph{1. Key/gate dependence \eqref{eq:gate_bias_bound}:} Differentiating $H_t = \lambda_t(\theta) H_{t-1} A_t(\theta) + v_t(\theta) b_t(\theta)^\top$ totally and subtracting the value-path recurrence $\widehat{\mathcal{S}}_t = \lambda_t \widehat{\mathcal{S}}_{t-1} A_t + \frac{d v_t}{d\theta} b_t^\top$ yields $F_t = \lambda_t F_{t-1} A_t + \Delta_t^{\mathrm{gate}}$ with $\Delta_t^{\mathrm{gate}} := \frac{d \lambda_t}{d\theta} H_{t-1} A_t + \lambda_t H_{t-1} \frac{d A_t}{d\theta} + v_t \frac{d b_t^\top}{d\theta}$ and $F_0 = 0$. Using $\|X A\|_F \le \|X\|_F \|A\|_2$ and $\|v w^\top\|_F = \|v\|_2 \|w\|_2$ gives $\|F_t\|_F \le \rho_t \|F_{t-1}\|_F + \eta_t$, so $\|F_t\|_F \le \varepsilon_t$ by induction. Bounding $\eta_t \le (C_A \bar{H} + C_b \bar{v}) \bar{Q} =: \bar{\eta}$ and unrolling with $\rho_t \le \bar{\rho} < 1$ gives $\|F_t\|_F \le \bar{\eta} / (1 - \bar{\rho})$. For the readout $y_t = H_t q_t$, Cauchy--Schwarz on $g_t^\top F_t q_t + g_t^\top H_t \frac{d q_t}{d\theta}$ yields \eqref{eq:gate_bias_bound}.
+
+\emph{2. Deep 0-hop truncation \eqref{eq:0hop_exact_gap}--\eqref{eq:cross_layer_bound}:} In a causal feed-forward stack, layer $\ell$'s inputs and key/gate variables depend only on layers $1, \dots, \ell - 1$, never on $A_{r,m}^{(\ell)}$. Theorem~\ref{thm:right_action} Part~1 therefore holds at every layer $\ell$, giving $\frac{\partial y_{m,s}^{(\ell)}}{\partial (A_{r,m}^{(\ell)})_{p,j}} = e_p (\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})_j$. By the chain rule, $\nabla_{A_{r,m}^{(\ell)}}^{\mathrm{BPTT}} \mathcal{L} = \sum_{s=1}^T \tilde{g}_{m,s}^{(\ell)} (\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})^\top$; subtracting $\sum_{s=1}^T g_{m,s}^{(\ell)} (\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})^\top$ proves \eqref{eq:0hop_exact_gap}. At $\ell = L$, $\tilde{g}_{m,s}^{(L)} = g_{m,s}^{(L)}$. For an idealized 2-layer stack with memoryless inter-layer blocks, any perturbation $\delta y$ of $y_{m,s}^{(1)}$ enters layer 2 only via $\delta H_{m',s}^{(2)} := D_{y_{m,s}^{(1)}} H_{m',s}^{(2)}[\delta y]$ and propagates to $t > s$ as $\delta y_{m',t}^{(2)} = (\prod_{\tau=s+1}^t \lambda_{m',\tau}^{(2)}) \delta H_{m',s}^{(2)} (\prod_{\tau=s+1}^t A_{m',\tau}^{(2)}) q_{m',t}^{(2)}$. Summing over $t = s+1, \dots, T$ and $m' = 1, \dots, M_2$ yields
+\begin{equation*}
+\left|\big(\tilde{g}_{m,s}^{(1)} - g_{m,s}^{(1)}\big)^\top \delta y\right|
+\le \sum_{t=s+1}^T M_2 \bar{g}_2 \bar{q}_2 \, \bar{\rho}_2^{\,t-s} J_{1 \to 2} \|\delta y\|_2
+\le \frac{M_2 J_{1 \to 2} \bar{g}_2 \bar{q}_2 \bar{\rho}_2}{1 - \bar{\rho}_2} \|\delta y\|_2,
+\end{equation*}
+proving \eqref{eq:cross_layer_bound} (finite-memory pre-mixer taps such as 4-tap \texttt{conv1d} or 1-step \texttt{time\_shift} add an $O(\text{taps})$ boundary term).
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:lazy_skip} (Exact Lazy Event-Driven Trace Skipping)}
+\label{app:proof_thm4}
+
+\begin{proof}
+We prove $\Xi_{t_j}^{\mathrm{lazy}} = \Xi_{t_j}$ by induction on $j \in \{0, 1, \dots, K\}$ ($t_0 := 0$). At $j = 0$, $\Xi_0^{\mathrm{lazy}} = 0 = \Xi_0$. Assuming $\Xi_{t_{j-1}}^{\mathrm{lazy}} = \Xi_{t_{j-1}}$ and setting $\Delta_j := t_j - t_{j-1} \ge 1$, every idle step $\tau \in \{t_{j-1}+1, \dots, t_j-1\}$ obeys $\Xi_\tau = \Xi_{\tau-1} \mathrm{diag}(\gamma)$, so $\Xi_{t_j - 1} = \Xi_{t_{j-1}}^{\mathrm{lazy}} \mathrm{diag}(\gamma^{\odot (\Delta_j - 1)})$. Applying one active step of \eqref{eq:xi_recurrence} at $t_j$ yields \eqref{eq:lazy_jump}, completing the induction. Stationary Mamba-2 ($\gamma = \alpha \mathbf{1}_k, \lambda_{t_j} = \alpha, A_{t_j} = I_k$) and GLA ($\lambda_{t_j} = 1, A_{t_j} = \mathrm{diag}(\gamma)$) simplify directly via diagonal multiplication. Since $g_\tau (\Xi_\tau q_\tau)^\top = 0$ on all idle steps, $\sum_{j=1}^K g_{t_j} (\Xi_{t_j}^{\mathrm{lazy}} q_{t_j})^\top = \sum_{t=1}^T g_t (\Xi_t q_t)^\top = \nabla_{A_r}^{\mathrm{BPTT}} \mathcal{L}$ by Theorem~\ref{thm:right_action}. Each active event performs $O(k)$ exponentiations, $O(rk)$ diagonal rescaling and matrix-free trace update, and $O(rk + Pr)$ gradient formation, giving $O(\rho_{\mathrm{act}} T (M r k + M P r))$ total work across $M$ heads at $O(M r k)$ trace memory plus one timestamp per head.
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:stitch_w} (RightLoRA-Stitch-\texorpdfstring{$w$}{w})}
+\label{app:proof_stitch}
+
+\begin{proof}
+Fix a layer $\ell \in \{1, \dots, L\}$, head $m \in \{1, \dots, M_\ell\}$, and a single contiguous chunk $\mathcal{I}_c = \{t_{0,c} + 1, \dots, t_{1,c}\}$ ($1 \le |\mathcal{I}_c| = t_{1,c} - t_{0,c} \le w$, allowing a shorter leading chunk for right-aligned partitions when $w \nmid T$) with chunk loss $\mathcal{L}_c := \sum_{t \in \mathcal{I}_c} \ell_t$. Because the stack is causal and feed-forward, layer $\ell$'s inputs and key/gate variables $\{u_t^{(\ell)}, \lambda_{m,t}^{(\ell)}, A_{m,t}^{(\ell)}, b_{m,t}^{(\ell)}, q_{m,t}^{(\ell)}\}_{t=1}^T$ depend only on layers $1, \dots, \ell - 1$ and are independent of $A_{r,m}^{(\ell)}$, so Theorem~\ref{thm:right_action} holds identically at layer $\ell$.
+
+\paragraph{Part 1 (Zero forward perturbation and exact boundary Jacobian).}
+Because $\operatorname{sg}(X)$ evaluates numerically to $X$ in the forward pass with zero derivative,
+\begin{equation*}
+H_{m, t_{0,c}}^{(\ell),\mathrm{init}}
+= H_{m, t_{0,c}}^{(\ell)} + \big(A_{r,m}^{(\ell)} - A_{r,m}^{(\ell)}\big) \Xi_{m, t_{0,c}}^{(\ell)}
+= H_{m, t_{0,c}}^{(\ell)}
+\end{equation*}
+identically, leaving all forward activations and losses unchanged. Differentiating \eqref{eq:stitch_init} with respect to $(A_{r,m}^{(\ell)})_{p,j}$ drops both $\operatorname{sg}(H_{m, t_{0,c}}^{(\ell)})$ and $\operatorname{sg}(A_{r,m}^{(\ell)})$, giving
+\begin{equation*}
+\frac{\partial H_{m, t_{0,c}}^{(\ell),\mathrm{init}}}{\partial (A_{r,m}^{(\ell)})_{p,j}}
+= (e_p e_j^\top) \Xi_{m, t_{0,c}}^{(\ell)}
+= e_p \big(\Xi_{m, t_{0,c}}^{(\ell)}\big)_{j,:}
+= \frac{\partial H_{m, t_{0,c}}^{(\ell)}}{\partial (A_{r,m}^{(\ell)})_{p,j}},
+\end{equation*}
+which matches Theorem~\ref{thm:right_action} Part~1 identically.
+
+\paragraph{Part 2 (Zero-double-counting gradient decomposition).}
+Intuitively, because $\Xi_{m,s}^{(\ell)}$ decomposes linearly into pre-boundary writes carried through $H_{m, t_{0,c}}^{(\ell),\mathrm{init}}$ and fresh intra-chunk writes differentiated by TBPTT-$w$, the two gradient pathways are algebraically disjoint and sum without double-counting. Formally, for any $a \le s$, define the right-action transition product $\Pi_{m, a \to s}^{(\ell)} := \prod_{u = a + 1}^{s} \lambda_{m,u}^{(\ell)} A_{m,u}^{(\ell)}$ (ordered left-to-right from $u = a + 1$ to $s$, with empty-product convention $\Pi_{m, s \to s}^{(\ell)} := I_{k_\ell}$). Unrolling \eqref{eq:xi_recurrence} inside $\mathcal{I}_c$ splits $\Xi_{m,s}^{(\ell)}$ uniquely into a pre-boundary component and an intra-chunk local component:
+\begin{equation*}
+\Xi_{m,s}^{(\ell)}
+= \Xi_{m, t_{0,c}}^{(\ell)} \Pi_{m, t_{0,c} \to s}^{(\ell)} + \Xi_{m,s}^{(\ell),\mathrm{local}},
+\qquad
+\Xi_{m,s}^{(\ell),\mathrm{local}}
+:= \sum_{\tau = t_{0,c} + 1}^{s} z_{m,\tau}^{(\ell)} \big(b_{m,\tau}^{(\ell)}\big)^\top \Pi_{m, \tau \to s}^{(\ell)}.
+\end{equation*}
+Let $\tilde{g}_{m,s}^{(\ell), c} := \sum_{t=s}^{t_{1,c}} \frac{d \ell_t}{d y_{m,s}^{(\ell)}}$ denote the chunk-local full adjoint of $\mathcal{L}_c$ with respect to readout $y_{m,s}^{(\ell)}$, decomposed into the instantaneous spatial adjoint $g_{m,s}^{(\ell)} := \partial \ell_s / \partial y_{m,s}^{(\ell)}$ and the intra-chunk upper-layer temporal adjoint $\Delta g_{m,s}^{(\ell), c} := \tilde{g}_{m,s}^{(\ell), c} - g_{m,s}^{(\ell)} = \sum_{t=s+1}^{t_{1,c}} \frac{d \ell_t}{d y_{m,s}^{(\ell)}}$. Inside $\mathcal{I}_c$ (first considering the skip-free readout $y_{m,s}^{(\ell)} = H_{m,s}^{(\ell)} q_{m,s}^{(\ell)}$), standard TBPTT-$w$ detaches $H_{m, t_{0,c}}^{(\ell)}$ and differentiates only the intra-chunk writes, yielding
+\begin{equation*}
+g_{\text{TBPTT-}w, m, c}^{(\ell)}
+= \sum_{s \in \mathcal{I}_c} \tilde{g}_{m,s}^{(\ell), c} \big(\Xi_{m,s}^{(\ell),\mathrm{local}} q_{m,s}^{(\ell)}\big)^\top.
+\end{equation*}
+Separately, differentiating $\mathcal{L}_c$ through the stitched entry state $H_{m, t_{0,c}}^{(\ell),\mathrm{init}}$ propagates perturbations linearly within layer $\ell$ as $\delta y_{m,s}^{(\ell)} = \delta H_{m, t_{0,c}}^{(\ell),\mathrm{init}} \Pi_{m, t_{0,c} \to s}^{(\ell)} q_{m,s}^{(\ell)}$, so the entry-state adjoint is $\Gamma_{m, t_{0,c}}^{(\ell)} := \partial \mathcal{L}_c / \partial H_{m, t_{0,c}}^{(\ell),\mathrm{init}} = \sum_{s \in \mathcal{I}_c} \tilde{g}_{m,s}^{(\ell), c} (\Pi_{m, t_{0,c} \to s}^{(\ell)} q_{m,s}^{(\ell)})^\top$. By Part~1, the boundary-stitched contribution is
+\begin{align*}
+\Gamma_{m, t_{0,c}}^{(\ell)} \big(\Xi_{m, t_{0,c}}^{(\ell)}\big)^\top
+&= \sum_{s \in \mathcal{I}_c} \tilde{g}_{m,s}^{(\ell), c} \big(\Xi_{m, t_{0,c}}^{(\ell)} \Pi_{m, t_{0,c} \to s}^{(\ell)} q_{m,s}^{(\ell)}\big)^\top \\
+&= \underbrace{\sum_{s \in \mathcal{I}_c} g_{m,s}^{(\ell)} \big((\Xi_{m,s}^{(\ell)} - \Xi_{m,s}^{(\ell),\mathrm{local}}) q_{m,s}^{(\ell)}\big)^\top}_{g_{\text{0-hop}, m, c}^{(\ell)} - g_{\text{overlap}, m, c}^{(\ell)}}
+ + \underbrace{\sum_{s \in \mathcal{I}_c} \Delta g_{m,s}^{(\ell), c} \big(\Xi_{m, t_{0,c}}^{(\ell)} \Pi_{m, t_{0,c} \to s}^{(\ell)} q_{m,s}^{(\ell)}\big)^\top}_{g_{\text{bridge}, m, c}^{(\ell)}(w)},
+\end{align*}
+where $g_{\text{overlap}, m, c}^{(\ell)} := \sum_{s \in \mathcal{I}_c} g_{m,s}^{(\ell)} (\Xi_{m,s}^{(\ell),\mathrm{local}} q_{m,s}^{(\ell)})^\top$ is the exact intra-chunk, intra-layer part already contained inside $g_{\text{TBPTT-}w, m, c}^{(\ell)}$. Adding $g_{\text{TBPTT-}w, m, c}^{(\ell)}$ and $\Gamma_{m, t_{0,c}}^{(\ell)} (\Xi_{m, t_{0,c}}^{(\ell)})^\top$ gives both \eqref{eq:stitch_decomp} (summed over all chunks $c$, with every path counted strictly once) and the compact identity
+\begin{equation}
+\label{eq:stitch_compact}
+g_{\text{Stitch-}w, m, c}^{(\ell)}
+= \sum_{s \in \mathcal{I}_c} \tilde{g}_{m,s}^{(\ell), c} \big(\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)}\big)^\top.
+\end{equation}
+When an intra-step scalar skip $c_{m,s}^{(\ell)} v_{m,s}^{(\ell)}$ is present (Remark~\ref{rem:skip_mlstm}), the skip lives purely inside $g_{\text{TBPTT-}w, m, c}^{(\ell)}$, replacing $\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)}$ with $\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)} + c_{m,s}^{(\ell)} z_{m,s}^{(\ell)}$ in \eqref{eq:stitch_compact} with zero double-counting (and on pretrained RWKV-7, where \texttt{group\_norm} sits on $H_{m,s}^{(\ell)} q_{m,s}^{(\ell)}$ before adding the bonus readout, autograd applies the distinct pre-norm and post-norm adjoints while preserving zero double-counting).
+
+\paragraph{Part 3 (Exact endpoint reductions).}
+When $w = 1$, every chunk is a singleton $\mathcal{I}_c = \{s\}$ ($t_{1,c} = s$), so there are no future steps $t > s$ in $\mathcal{I}_c$, hence $\tilde{g}_{m,s}^{(\ell), c} = g_{m,s}^{(\ell)}$ and summing \eqref{eq:stitch_compact} over $s = 1, \dots, T$ yields $\sum_{s=1}^T g_{m,s}^{(\ell)} (\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})^\top = g_{\text{0-hop}, m}^{(\ell)}$. When $w = T$, there is a single chunk $\mathcal{I}_1 = \{1, \dots, T\}$ with $t_{0,1} = 0$, $t_{1,1} = T$, and $\Xi_{m,0}^{(\ell)} = 0$, so $\tilde{g}_{m,s}^{(\ell), 1} = \tilde{g}_{m,s}^{(\ell)}$ and \eqref{eq:stitch_compact} matches Theorem~\ref{thm:multilayer_bias}(c)'s exact BPTT gradient $\sum_{s=1}^T \tilde{g}_{m,s}^{(\ell)} (\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)})^\top = \nabla_{A_{r,m}^{(\ell)}}^{\mathrm{BPTT}} \mathcal{L}$ identically.
+
+\paragraph{Part 4 (Explicit boundary condition).}
+Because each chunk preserves unbounded pre-boundary writes inside layer $\ell$ while cutting upper-layer autograd at the chunk end $t_{1,c}$, the only omitted paths are readouts whose influence lingers outside layer $\ell$'s matrix state past $t_{1,c}$. Formally, subtracting \eqref{eq:stitch_compact} summed over all chunks from the exact BPTT gradient yields
+\begin{equation*}
+\nabla_{A_{r,m}^{(\ell)}}^{\mathrm{BPTT}} \mathcal{L} - g_{\text{Stitch-}w, m}^{(\ell)}
+= \sum_{c} \sum_{s \in \mathcal{I}_c}
+  \left(\sum_{t > t_{1,c}} \frac{d \ell_t}{d y_{m,s}^{(\ell)}}\right)
+  \big(\Xi_{m,s}^{(\ell)} q_{m,s}^{(\ell)}\big)^\top.
+\end{equation*}
+In a causal feed-forward stack, $y_{m,s}^{(\ell)}$ can affect $\ell_t$ at $t > t_{1,c}$ only by entering an upper-layer matrix state $H^{(\ell')}$ ($\ell' > \ell$) or a detached finite-tap buffer (upper-layer pre-mixer \texttt{conv1d}/\texttt{time\_shift}, or same-layer post-mixer FFN \texttt{time\_shift} in RWKV-7) at or before the chunk boundary $t_{1,c}$ and persisting across $t_{1,c}$ until $t > t_{1,c}$. Defining the upper-layer storage lag $\Delta_{\mathrm{upper}} := t - s$, any pair $(s, t)$ within a single chunk $\mathcal{I}_c$ satisfies $t - s \le |\mathcal{I}_c| - 1 \le w - 1$, so any causal path with $\Delta_{\mathrm{upper}} \ge w$ necessarily crosses at least one chunk boundary and is omitted by \texttt{Stitch-}$w$, whereas all paths whose cross-layer interaction fits within the chunk containing readout step $s$ are captured identically regardless of how long the write persisted inside layer $\ell$ prior to $s$.
+\end{proof}
+
+% ==============================================================================
+\section{Protocol Manifest, Complete Experimental Tables, LR Fairness, and Controls}
+\label{app:protocol}
+% ==============================================================================
+
+Table~\ref{tab:protocol_and_lrs} records both the current post-rename SHA-256 digests of the six core \texttt{rightlora} source files (\texttt{configs/protocol\_rightlora.json}, verified 6/6 in the re-run Section~\ref{sec:suite1} mLSTM/exactness log, Proposition~\ref{prop:stitch_w} unit checks, and the 130M matched-$5\times 10^{-4}$ control) and the pre-rename \texttt{ralora} digests recorded in the earlier Sections~\ref{sec:suite2}--\ref{sec:english_1b} logs (differing solely by the \texttt{mlstm\_xlstm}-only stabilization edit in \path{cells.py} and zero-math \texttt{ralora} $\to$ \texttt{rightlora} identifier renames across four files; \path{verify.py} is byte-identical), alongside the three Section~\ref{sec:stitch_and_64k} extension module digests (\path{src/p3_crosslayer.py}, \path{src/p3_infinite_memory.py}, \path{scripts/p3_unit_checks.py}) and the per-arm Adam learning rates selected independently on development seeds 35001--35002 (pretraining used decoupled weight decay; \citealp{loshchilov2019decoupled}). Pretrained checkpoints evaluated in Section~\ref{sec:suite3} (sanity-checked on prompt \emph{``The Eiffel tower is in the city of''}) are:
+\begin{itemize}
+  \item \path{BlinkDL/rwkv-7-world} (0.1B): \path{RWKV-x070-World-0.1B-v2.8-20241210-ctx4096.pth} (\texttt{" Paris"} at $62.87\%$);
+  \item \path{BlinkDL/rwkv-7-world} (1.5B): \path{RWKV-x070-World-1.5B-v3-20250127-ctx4096.pth} (\texttt{" Paris"} at $88.88\%$);
+  \item \path{state-spaces/mamba2-130m} (\path{pytorch_model.bin}, \texttt{" Paris"} at $40.85\%$) and \path{state-spaces/mamba2-1.3b} (\path{pytorch_model.bin}, \texttt{" Paris"} at $72.42\%$ CPU / $71.51\%$ bf16 GPU).
+\end{itemize}
+Tables~\ref{tab:suite1_exactness}, \ref{tab:suite2_mqar}, and~\ref{tab:suite2_ablations} provide the complete per-cell exactness, multi-architecture MQAR-Shift, and mechanistic ablation tables corresponding to Sections~\ref{sec:suite1}--\ref{sec:suite2} and Figures~\ref{fig:suite2_main}A and~\ref{fig:suite2_ablations}. Table~\ref{tab:suite3_lr_fairness} documents the independent baseline LR-fairness sweeps and seed-51002 diagnostic for Section~\ref{sec:suite3}. Table~\ref{tab:r1_controls} reports the CodeLM-Shift extended LR sweep and block-reset $\Xi_t$ causal carryover control alongside the independent 120-run standalone \citet{beck2024xlstm}, Eq.~(77) log-stabilized mLSTM cross-check.
+
+\input{tables/tab10_protocol_and_lrs}
+
+\input{tables/tab3_suite1_exactness}
+
+\input{tables/tab5_suite2_mqar}
+
+\input{tables/tab7_suite2_ablations}
+
+\input{tables/tab9_suite3_lr_fairness}
+
+\input{tables/tab11_r1_controls}
+
+\clearpage
+% ==============================================================================
+\section{Exploratory 65,536-Token Continual-Forgetting Stress Test}
+\label{app:64k_stress}
+% ==============================================================================
+
+To probe continual multi-domain streaming beyond ephemeral single-document test-time adaptation without mixing $n=2$ exploratory runs into the main text's inferential suites, this appendix documents our 65,536-token stress test and post-step diagonal Fisher damping (\texttt{DiagFisher} / \texttt{DF}) on 48-layer Mamba-2-1.3B (Figure~\ref{fig:64k_exploratory}, Table~\ref{tab:64k_exploratory}).
+
+\begin{remark}[Post-Step Diagonal Fisher Step Damping]
+\label{rem:diag_fisher}
+Standard Elastic Weight Consolidation (EWC; \citealp{kirkpatrick2017overcoming}) adds a loss-level quadratic penalty $\frac{\lambda}{2}\sum_i F_i(\theta_i - \theta_{A,i}^*)^2$, which interacts with Adam's adaptive moments and gradient clipping. To damp sensitive coordinates strictly after the Adam step without distorting optimizer moments, we estimate a two-stage mean-normalized diagonal empirical Fisher across all $L$ layers at $A_r = 0$ over $N_{\mathrm{cal}} = 64$ chunks ($2{,}048$ WikiText-2 validation tokens) using chunk-mean cross-entropy $\bar{\ell}_c$ through the \texttt{Stitch-}$w$ graph:
+\begin{equation}
+\label{eq:diag_fisher}
+F_0 := \left(\frac{1}{N_{\mathrm{cal}}} \sum_{c=1}^{N_{\mathrm{cal}}} (\nabla_{A_r} \bar{\ell}_c)^{\odot 2}\right)^{\!\odot p_{\mathrm{F}}},
+\qquad
+\hat{F} := \min\!\left(\frac{F_0}{\operatorname{mean}(F_0)},\; c_{\mathrm{clip}}\right),
+\qquad
+\tilde{F} := \frac{\hat{F}}{\operatorname{mean}(\hat{F})},
+\end{equation}
+and damp the post-step Adam update entrywise via $\Delta A_r \leftarrow \Delta A_r \oslash (1 + \gamma_{\mathrm{F}} \tilde{F})$, where $\operatorname{mean}(\cdot)$ is the global mean over all $L$ layers, $p_{\mathrm{F}} = 0.5$, $c_{\mathrm{clip}} = 10.0$, and $\gamma_{\mathrm{F}} = 2.0$. On 48L Mamba-2-1.3B ($r=8$), persistent fp32 $\tilde{F}$ uses $6.0\,\text{MiB}$ ($O(1)$ in $T$) and the transient pre-step $A_r$ snapshot adds $6.0\,\text{MiB}$ ($+12.1\,\text{MiB}$ peak VRAM over clean \texttt{Stitch-}$w32$ on Stream~1; Stream~2 pre-allocated the $6.0\,\text{MiB}$ Fisher buffer, adding $+6.0\,\text{MiB}$ to baseline arms).
+\end{remark}
+
+We run two disjoint 65,536-token, four-segment multi-domain un-reset streams on 48L Mamba-2-1.3B (2,048 Adam updates each, $C=32$, flat $3.18\text{--}3.20\,\text{GiB}$ VRAM): Stream~1 (\path{linux_sched_core.c} $\to$ \path{linux_mm_memory.c} $\to$ \path{arxiv_2501_12948.tex} $\to$ \path{cpython_decimal.py}, spanning two Linux C modules, arXiv \LaTeX{}, and CPython) and Stream~2 (\path{sqlite3_shell.c} $\to$ \path{arxiv_2502_01563.tex} $\to$ \path{cpython_typing.py} $\to$ \path{picorv32.v}, spanning C, \LaTeX{}, Python, and Verilog). After 65,536 tokens, we hard-reset all recurrent states ($H=0$, conv$=0$, $\Xi=0$) while keeping adapted $A_r$ mounted, then evaluate post-reset \textbf{Early-2k} PPL on the opening 2,048 tokens (after 63,488 intervening tokens), general English WikiText-2 (WT2) 4k test PPL, and post-reset verbatim factual needle recall (ten $1\times$ and ten early $5\times$ fictional statements, with 49,536 intervening tokens after the latest early $5\times$ needle, i.e., $\ge 49{,}152$). Across Stream~1 / Stream~2: Frozen ($95.12 / 98.72$ streaming PPL, Early-2k $3.707 / 7.543$, WT2 $9.891$); 0-hop ($6.65 / 5.86$, Early-2k $3.050 / 5.395$, WT2 $10.920 / 10.558$); TBPTT-$w32$ ($6.50 / 6.09$, Early-2k $3.033 / 5.394$, WT2 $10.911 / 10.635$); matched-LR \texttt{Stitch-}$w32$ ($5\times 10^{-4}$: \textbf{$6.24 / 5.64$}, lowest streaming PPL on both streams, Early-2k $2.885 / 5.068$, WT2 $10.824 / 10.487$); and exploratory \texttt{Stitch-}$w32$ + \texttt{DiagFisher} ($\mathrm{lr}=1.5\times 10^{-3}, \gamma_{\mathrm{F}}=2.0$: $6.29 / 5.85$ streaming PPL, Early-2k $2.812 / 4.918$, WT2 $9.815 / 9.684$ in flat $3{,}272.6\,\text{MiB}$ VRAM).
+
+Four caveats strictly bound this exploratory test: (i) $n=2$ disjoint four-segment streams allow no statistical inference; (ii) \texttt{Stitch+DF} uses $3\times$ higher nominal LR ($1.5\times 10^{-3}$ vs.\ $5\times 10^{-4}$), reaching $1.82\times$ larger final adapter norm ($\|A_r\|_F = 56.45 / 57.43$ vs.\ $31.17 / 31.48$ for ungated \texttt{Stitch-}$w32$). In our 32k matched-LR diagnostic (logged in the supplementary archive) at matched $\mathrm{lr}=1.5\times 10^{-3}$, ungated \texttt{Stitch-}$w32$ attains better Early-2k retention ($2.518$ vs.\ $2.799$ PPL) while degrading WT2 to $12.929$ vs.\ $9.434$, proving diagonal Fisher damping trades retention speed for calibration-domain stability rather than dominating at matched LR; (iii) $\tilde{F}$ is calibrated on WikiText-2 validation and evaluated only on in-distribution WikiText-2 test (4k tokens, exceeding 2,048-token pretraining context) with no 0-hop+\texttt{DF} or $w32$+\texttt{DF} ablation; and (iv) post-reset verbatim needle exact match (EM) stays $0\text{--}10\%$ across \textbf{both $1\times$ and $5\times$} repeated exposures (with the lone $1/10$ EM coming from a prompt already ranked \#2 in Frozen and $0\%$ on $1\times$ paraphrases), confirming distributional/domain retention rather than verbatim episodic recall.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{figures/fig7_64k_exploratory.pdf}
+  \caption{\textbf{Exploratory $n=2$ 65,536-token four-segment multi-domain stress test (48L Mamba-2-1.3B, hard state reset).} Post-reset Early-2k (opening 2,048 tokens) vs.\ WikiText-2 (WT2) 4k test PPL across Stream~1 (\textbf{A}) and disjoint Stream~2 (\textbf{B}). \texttt{Stitch-}$w32$ + Diagonal Fisher (\texttt{Stitch+DF}) uses $3\times$ higher nominal LR ($1.5\times 10^{-3}$ vs.\ $5\times 10^{-4}$ for ungated arms, WT2-validation calibrated) and trades Early-2k retention speed for WT2 stability (matched-LR 32k diagnostic in text; $1\times/5\times$ verbatim needle EM stays $0\text{--}10\%$ across all arms).}
+  \label{fig:64k_exploratory}
+\end{figure}
+
+\input{tables/tab15_64k_exploratory}
+
+\end{document}

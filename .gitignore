@@ -4,7 +4,13 @@ __pycache__/
 build/
 dist/
 .venv*/
-data/
+data/*
+!data/pretrained_v7/
+data/pretrained_v7/*
+!data/pretrained_v7/README.md
+!data/pretrained_v7/datasets/
+!data/pretrained_v7/datasets_ood8k/
+data/pretrained_v7/*/cache/
 csrc/*.dll
 csrc/*.so
 csrc/*.dylib

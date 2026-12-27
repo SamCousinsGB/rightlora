@@ -1,0 +1,39 @@
+\begin{table}[htbp]
+\centering
+\caption{Core package SHA-256 manifest (\texttt{configs/protocol\_rightlora.json}), showing both current post-rename \texttt{rightlora} digests (verified 6/6 in the re-run Section~\ref{sec:suite1} exactness log, Proposition~\ref{prop:stitch_w} unit checks, and the 130M matched-$5\times 10^{-4}$ control) and pre-rename \texttt{ralora} digests recorded in earlier Sections~\ref{sec:suite2}--\ref{sec:english_1b} logs (differing only by a surgical \texttt{mlstm\_xlstm}-only stabilization edit in \texttt{cells.py} and zero-math \texttt{ralora}$\to$\texttt{rightlora} identifier renames across four files; \texttt{verify.py} is byte-identical), plus Section~\ref{sec:stitch_and_64k} extension module digests (\texttt{evidence\_map.json}) and dev-seed (35001--35002) optimal per-arm learning rates for Section~\ref{sec:suite2} (bottom). Dev LR grids: MQAR $\{0.03, 0.1, 0.25\}$, CodeLM $\{0.02, 0.06, 0.15\}$, Real Text $\{0.01, 0.03, 0.1\}$, D4 SGD $\{0.1, 0.3, 1.0, 3.0\}$, and D4 SGD+mom $\{0.03, 0.1, 0.3, 1.0\}$. Note that $0.25$ hit the upper MQAR grid boundary in 10/24 cells (across both baselines and RightLoRA/Full-BPTT) and $0.15$ hit the upper CodeLM grid boundary in 12/18 cells (extended to $\{0.05\text{--}1.0\}$ in Table~\ref{tab:r1_controls}, confirming interior tail-100 BPT optimality).}
+\label{tab:protocol_and_lrs}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{Core Package SHA-256 Digests: Post-Rename (\texttt{rightlora}) and Pre-Rename (\texttt{ralora}, Zero-Math Rename + mLSTM-Only \texttt{cells.py})}} \\
+File Path (\texttt{rightlora} / pre-rename \texttt{ralora}) & \multicolumn{3}{l}{Current \texttt{rightlora} SHA-256 (prefix...suffix)} & \multicolumn{3}{l}{Pre-Rename \texttt{ralora} SHA-256 (in earlier logs)} \\
+\midrule
+\texttt{src/rightlora/\_\_init\_\_.py} & \multicolumn{3}{l}{\texttt{ac9511d232ca27d0...95530ab98864}} & \multicolumn{3}{l}{\texttt{96d7d34358574e2c...41a53b0eda16}} \\
+\texttt{src/rightlora/cells.py} & \multicolumn{3}{l}{\texttt{75f1b640834ab211...e704143d6bf6}} & \multicolumn{3}{l}{\texttt{4afa4d88549a5c2d...3bf716cf2338}} \\
+\texttt{src/rightlora/adapters.py} & \multicolumn{3}{l}{\texttt{2d0dc79abb9f62e1...10498532d635}} & \multicolumn{3}{l}{\texttt{0a8e8b54f7e87eb8...3c112e733f75}} \\
+\texttt{src/rightlora/fast\_cpp.py} & \multicolumn{3}{l}{\texttt{667ef96aaa64443f...41fce9f6affe}} & \multicolumn{3}{l}{\texttt{19669eb529e62b84...3631b8abb334}} \\
+\texttt{src/rightlora/verify.py} & \multicolumn{3}{l}{\texttt{85351a6df7b70611...7c3923d022e4}} & \multicolumn{3}{l}{\texttt{85351a6df7b70611...7c3923d022e4} (identical)} \\
+\texttt{csrc/rightlora\_avx2\_kernel.cpp} & \multicolumn{3}{l}{\texttt{7f0e2cd6bab55e19...add6eb5cb9a1}} & \multicolumn{3}{l}{\texttt{8beec107a595a633...796fa7a34b8d}} \\
+\midrule
+\multicolumn{7}{l}{\textbf{Section~\ref{sec:stitch_and_64k} Extension Module SHA-256 Digests (Recorded in \texttt{evidence\_map.json})}} \\
+\texttt{src/p3\_crosslayer.py} & \multicolumn{6}{l}{\texttt{d7cd60ee77bde881b29fef30...1c57308b4e0a}} \\
+\texttt{src/p3\_infinite\_memory.py} & \multicolumn{6}{l}{\texttt{0804a11b204091746a928cc9...cdeb97fcc764}} \\
+\texttt{scripts/p3\_unit\_checks.py} & \multicolumn{6}{l}{\texttt{97643ef8c001970ca8c04abc...ea26165f5050}} \\
+\midrule
+\multicolumn{7}{l}{\textbf{Independent Dev-Seed Tuned Per-Arm Learning Rates (Adam, Section~\ref{sec:suite2})}} \\
+Benchmark (Arch) & $d{=}0$ & TBPTT-$w4$ & TBPTT-$w8$ & TBPTT-$w16$ & RightLoRA ($\Xi_t$) & Full / Block BPTT \\
+\midrule
+MQAR-Shift (GDN) & 0.25 & 0.1 & 0.03 & 0.1 & 0.1 & 0.1 \\
+MQAR-Shift (Mamba-2) & 0.25 & 0.25 & 0.25 & 0.25 & 0.25 & 0.25 \\
+MQAR-Shift (GLA) & 0.1 & 0.03 & 0.1 & 0.1 & 0.1 & 0.1 \\
+MQAR-Shift (RWKV-7) & 0.03 & 0.25 & 0.1 & 0.1 & 0.25 & 0.25 \\
+CodeLM-Shift (GDN) & 0.06 & 0.06 & 0.06 & 0.15 & 0.15 & 0.15 \\
+CodeLM-Shift (Mamba-2) & 0.06 & 0.15 & 0.15 & 0.15 & 0.15 & 0.15 \\
+CodeLM-Shift (RWKV-7) & 0.02 & 0.02 & 0.15 & 0.15 & 0.15 & 0.15 \\
+Real Text (GDN) & 0.01 & 0.03 & 0.03 & 0.03 & 0.03 & 0.03 \\
+Real Text (Mamba-2) & 0.01 & 0.01 & 0.01 & 0.01 & 0.03 & 0.03 \\
+Real Text (RWKV-7) & 0.01 & 0.03 & 0.03 & 0.03 & 0.03 & 0.03 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

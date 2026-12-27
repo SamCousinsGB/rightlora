@@ -144,6 +144,7 @@ python tests/test_rightlora_exactness.py
 python tests/test_stitch_mamba2.py
 python tests/test_mamba2_cli_and_dir.py
 python scripts/p3_unit_checks.py
+python scripts/verify_v8_paper_numbers.py --require-lr-fairness
 ```
 
 ## Paper, Reproduction & Citation
@@ -151,6 +152,7 @@ python scripts/p3_unit_checks.py
 - Preprint (Zenodo): [https://doi.org/10.5281/zenodo.25640126](https://doi.org/10.5281/zenodo.25640126)
 - Author: Sam Cousins ([dendritic.uk](https://dendritic.uk) | [ORCID](https://orcid.org/0009-0004-6233-9920) | [Google Scholar](https://scholar.google.com/citations?user=mbJu-icAAAAJ&hl=en))
 - Experiment scripts, sealed JSON logs, and full reproduction commands: [REPRODUCE.md](REPRODUCE.md)
+- Core SHA-256 hash reconciliation (pre-rename `ralora` to `rightlora` + unified diffs): [docs/CORE_HASH_CHANGELOG.md](docs/CORE_HASH_CHANGELOG.md)
 - Artifact and SHA-256 provenance map: [evidence_map.json](evidence_map.json)
 
 ```bibtex

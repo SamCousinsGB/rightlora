@@ -1,5 +1,5 @@
 {
-  "manuscript": "paper_v8/main.tex",
+  "manuscript": "paper/main.tex",
   "title": "RightLoRA: Constant-Memory Value-Path Credit for Matrix-State Language Models",
   "target_venue": "TMLR",
   "protocol_file": "configs/protocol_rightlora.json",
@@ -266,6 +266,10 @@
         {
           "log": "results/p3_gate2b_fair_controls_and_en8k.json",
           "key": "part_b_english_8k"
+        },
+        {
+          "log": "results/v8_130m_w32_matched5e4_control.json",
+          "key": "paired_statistics/overall_nll/stitch_w32_5e4_vs_tbptt_w32_5e4"
         }
       ]
     },
@@ -522,6 +526,14 @@
         {
           "log": "results/v7_r3_w32_baselines.json",
           "key": "part2_130m_basque_tbptt_w32_unreset"
+        },
+        {
+          "log": "results/v8_130m_w32_matched5e4_control.json",
+          "key": "held_out_n10_summary"
+        },
+        {
+          "log": "results/v8_130m_w32_matched5e4_control.json",
+          "key": "paired_statistics"
         }
       ]
     },
@@ -531,7 +543,8 @@
         "results/v8_stitch_unit_checks.json",
         "results/p3_gate2a_exact_paper2_induction.json",
         "results/p3_gate2b_basque8k_stitch_gpu.json",
-        "results/p3_gate2b_fair_controls_and_en8k.json"
+        "results/p3_gate2b_fair_controls_and_en8k.json",
+        "results/v8_130m_w32_matched5e4_control.json"
       ],
       "source_keys": [
         {
@@ -565,6 +578,10 @@
         {
           "log": "results/p3_gate2b_fair_controls_and_en8k.json",
           "key": "part_b_english_8k"
+        },
+        {
+          "log": "results/v8_130m_w32_matched5e4_control.json",
+          "key": "paired_statistics/overall_nll/stitch_w32_5e4_vs_tbptt_w32_5e4"
         }
       ]
     },
@@ -745,5 +762,6 @@
       "log": "results/p3_shota_gate2_32k.json",
       "key": "arms/stitch_w32_1p5e3_ckpt16k/post_reset_eval/early_stream_2k/ppl"
     }
-  ]
+  ],
+  "public_preprint_note": "Public de-anonymized preprint repository; blind TMLR submission package is maintained separately."
 }

@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering\renewcommand{\arraystretch}{0.90}
+\caption{CodeLM-Shift (tail-100 BPT $\downarrow$, 4\% \texttt{ret\_acc} $\uparrow$) and toy-scale ($D=64$) unmodified real-file streaming (Python $\to$ Markdown/LaTeX, half-2 BPB $\downarrow$, $n=10$). Block-BPTT truncates gradients at block/chunk boundaries (64--96 tokens / 128 bytes), whereas RightLoRA carries $\Xi_t$ across boundaries. On CodeLM, RightLoRA beats all online baselines ($p_{\text{Holm}}\le 5.01\times 10^{-4}$) and beats Block-BPTT on overall BPT via cross-block trace persistence (significantly on GDN and RWKV-7, $p_{\text{Holm}}\le 1.72\times 10^{-4}$, and numerically on Mamba-2, $p_{\text{Holm}}=0.062$, 9/10; resetting $\Xi_t$ at boundaries removes the gain, Table~\ref{tab:r1_controls}), while trailing on \texttt{ret\_acc}. On real files, RightLoRA beats $d{=}0$ and $w4$ on 10/10 seeds across all six pairs ($p_{\text{Holm}}\le 2.02\times 10^{-3}$; $\le 4.62\times 10^{-5}$ on GDN/RWKV-7).}
+\label{tab:suite2_codelm_realtext}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccr@{}}
+\toprule
+\multicolumn{9}{l}{\textbf{Single-Pass CodeLM-Shift ($T_{\mathrm{body}}\in[64,96]$, Tail-100 BPT $\downarrow$)}} \\
+Architecture & Frozen & $d{=}0$ & $w4$ & $w16$ & \textbf{RightLoRA ($\Xi_t$)} [95\% CI] & Block-BPTT & Ret.\ Acc (RightLoRA/Blk) & $p_{\text{Holm}}$ vs.\ $w16$ \\
+\midrule
+Gated DeltaNet & 6.163 & 3.996 & 3.028 & 2.403 & \textbf{1.9606} [1.913, 2.008] & 2.0710 & 15.98 / 25.15 & 0.0002 \\
+Mamba-2 SSD & 6.660 & 5.374 & 4.518 & 3.518 & \textbf{2.5433} [2.413, 2.674] & 2.7516 & 11.28 / 15.75 & 0.0005 \\
+RWKV-7 & 6.484 & 4.777 & 4.210 & 3.472 & \textbf{2.6203} [2.361, 2.880] & 2.9008 & 11.85 / 14.53 & 0.0002 \\
+\midrule
+\multicolumn{9}{l}{\textbf{Unmodified Real Repository File Streaming ($D{=}64$ Byte-Level, Half-2 BPB $\downarrow$)}} \\
+Domain (Arch) & Frozen & $d{=}0$ & $w4$ & $w16$ & \textbf{RightLoRA ($\Xi_t$)} [95\% CI] & Block-BPTT & Gap Closed & $p_{\text{Holm}}$ ($w4$ / $w16$) \\
+\midrule
+Py$\to$MD (GDN) & 5.691 & 5.277 & 4.958 & 4.879 & \textbf{4.8824} [4.713, 5.052] & 4.8566 & 96.9\% & $2.49\times 10^{-5}$ / 0.384 \\
+Py$\to$MD (Mamba-2) & 5.687 & 5.647 & 5.368 & 5.217 & \textbf{4.9083} [4.775, 5.042] & 4.9088 & 100.1\% & 0.0020 / 0.0043 \\
+Py$\to$MD (RWKV-7) & 5.703 & 5.373 & 5.102 & 4.982 & \textbf{4.9752} [4.829, 5.122] & 4.9536 & 97.1\% & $4.01\times 10^{-5}$ / 0.246 \\
+Py$\to$LaTeX (GDN) & 5.665 & 5.421 & 5.112 & 5.010 & \textbf{5.0278} [4.812, 5.244] & 4.9941 & 95.0\% & $4.62\times 10^{-5}$ / 0.343 \\
+Py$\to$LaTeX (Mamba-2) & 5.682 & 5.524 & 5.352 & 5.245 & \textbf{5.0253} [4.832, 5.219] & 5.0323 & 101.1\% & 0.0008 / 0.0008 \\
+Py$\to$LaTeX (RWKV-7) & 5.720 & 5.466 & 5.206 & 5.096 & \textbf{5.0938} [4.864, 5.324] & 5.0670 & 95.9\% & $1.69\times 10^{-5}$ / 0.639 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

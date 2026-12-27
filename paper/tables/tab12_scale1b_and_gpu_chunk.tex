@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering\renewcommand{\arraystretch}{0.92}
+\caption{1.3B--1.5B pretrained CPU scaling (top; 1.344B unique / 1.527B params, $r=8$, $n=3$ seeds 51001--51003, AVX2 C++, RAM in MiB) and AMD Radeon RX 7900 XTX (23.98 GiB VRAM, 22.78 GiB cap at $0.95\times$, ROCm 7.2.1, fp32) vectorized PyTorch chunkwise-parallel $\Xi_t$ GPU scaling ($C=64$; bottom). Top: RWKV-7-1.5B top-layer exactness is exact WKV7 (no top-FFN shift; E2E $3.48\times 10^{-3}$ fp64); on induction prompts, Mamba-2-1.3B L23/32/33 $d{=}0$ norms collapse $29\text{--}63\times$ and RWKV-7-1.5B L19 $d{=}0$ turns negative ($-0.060$, 3/3 seeds), while earliest-layer minima drop to $+0.022$ (L4; L0 $+0.118$) / $+0.010$ (L0) under 0-hop truncation; 8T speeds are sparse ($\approx 4\%$ query backward; dense every-token streaming is $\approx 3\times$ slower than frozen, Table~\ref{tab:ood8k_results}). Bottom: synthetic shape-benchmark VRAM values (including 64L 7B-shape $262.8 / 269.8$ MiB flat) measure scan + adapter activations and traces only, excluding frozen backbone weights (OOM denotes $>22.78$ GiB cap). GPU exactness across $T\in\{256,1024,4096\}$, $C\in\{32,64,128\}$ is $\le 2.40\times 10^{-15}$ (fp64) / $\le 1.14\times 10^{-6}$ (fp32); single-layer pure-$\Xi_t$ peaks at $614{,}586$ tok/s ($C=128$) and single-layer E2E Mamba-2-130M reaches $203{,}058$ tok/s ($28.3\times$ vs.\ our sequential GPU loop, $2.97\times$ vs.\ Full BPTT; compare 24-layer $5{,}746$ tok/s below); multi-layer ``vs.\ Seq'' ratios are timed at $T=512$.}
+\label{tab:scale1b_gpu_chunk}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccr@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{Pretrained 1.3B--1.5B Checkpoints on CPU (Uncheckpointed FP32 RAM in MiB \& 8-Thread Sparse AVX2 Speed)}} \\
+Model (Layers) & Top Err (fp64 / fp32) & Prose Cos (All/Up) & Ind.\ Peak / Min & Trace / Tot. & $w64$ RAM & 8T Sparse (Ovh.) \\
+\midrule
+Mamba-2-1.3B (48L) & $1.08\times 10^{-15}$ / $6.25\times 10^{-7}$ & +0.778 / +0.952 & L33 +0.973 / L4 +0.022 & 12.0 / 223.9 & 6{,}504.3 & 6.05 (+10.5\%) \\
+RWKV-7-1.5B (24L) & $3.08\times 10^{-16}$ / $2.43\times 10^{-7}$ & +0.791 / +0.926 & L19 +0.974 / L0 +0.010 & 1.5 / 33.8 & 1{,}064.8 & 11.17 (+0.79\%) \\
+\midrule
+\multicolumn{7}{l}{\textbf{Multi-Layer Vectorized Chunkwise GPU Scaling (RX 7900 XTX, $C{=}64$, fp32; Activations+Traces Only, Excl.\ Weights)}} \\
+Scale (Shape) & Cell & RightLoRA (Flat) & BPTT ($2$k) & BPTT ($16$k) & RL ($16$k) & vs.\ Seq@512 / BPTT \\
+\midrule
+24L 130M-shape & Mamba-2 SSD & \textbf{98.6 MiB} & 1.22 GiB & 9.14 GiB (95$\times$) & 5{,}746 t/s & 12.6$\times$ / 2.29$\times$ \\
+24L 130M-shape & GDN UT/WY & \textbf{101.2 MiB} & 2.33 GiB & 18.12 GiB (183$\times$) & 3{,}774 t/s & 18.4$\times$ / 2.28$\times$ \\
+48L 1.3B-shape & Mamba-2 SSD & \textbf{217.3 MiB} & 6.22 GiB & \textbf{OOM} & 4{,}447 t/s & 8.5$\times$ / OOM \\
+48L 1.3B-shape & GDN UT/WY & \textbf{224.3 MiB} & 12.12 GiB & \textbf{OOM} & 2{,}921 t/s & 18.1$\times$ / OOM \\
+64L 7B-shape & Mamba-2 SSD & \textbf{262.8 MiB} & 8.27 GiB & \textbf{OOM} & 3{,}358 t/s & 19.7$\times$ / OOM \\
+64L 7B-shape & GDN UT/WY & \textbf{269.8 MiB} & 16.14 GiB & \textbf{OOM} & 2{,}138 t/s & 17.2$\times$ / OOM \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

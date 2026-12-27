@@ -1,0 +1,28 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.90}
+\caption{Multi-architecture MQAR-Shift accuracy (\%, $n=10$ seeds 51001--51010; dev-tuned LRs on 35001--35002; Student-$t$ 95\% CIs clipped to $[0, 100]\%$). Analytic RAM vs.\ RightLoRA ($7.06$ KiB $= 7{,}232$ B): $w4$ $1.74\times$, $w8$ $3.47\times$, $w16$ $6.94\times$, Full BPTT $114.5\times$. RightLoRA beats all four online baselines across all 12 settings (\textbf{48/48} Holm-corrected paired $t$-tests; $\max p_{\text{Holm}}=0.04996$ under the 60-test global family; global Wilcoxon-Holm floor is $0.117$ at $n=10$). Rightmost column reports per-setting max Holm $p_{\text{Holm}}$ over the 5 baselines (6-arm family including Full BPTT).}
+\label{tab:suite2_mqar}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrccccccccr@{}}
+\toprule
+Architecture & Lag $\Delta_{\mathrm{lag}}$ & Frozen & $d{=}0$ & $w4$ & $w8$ & $w16$ & \textbf{RightLoRA ($\Xi_t$)} [95\% CI] & Full BPTT & Gap & Max $p_{\text{Holm}}$ \\
+\midrule
+Gated DeltaNet & 32 & 0.00 & 15.63 & 13.71 & 15.98 & 17.30 & \textbf{82.30} [67.0, 97.6] & 88.32 & 93.2\% & $2.39\times 10^{-5}$ \\
+ & 128 & 0.00 & 12.97 & 14.57 & 18.83 & 19.18 & \textbf{81.68} [66.8, 96.6] & 90.16 & 90.6\% & $1.64\times 10^{-5}$ \\
+ & 256 & 0.00 & 15.55 & 13.24 & 20.20 & 19.53 & \textbf{74.38} [56.8, 92.0] & 89.69 & 82.9\% & 0.0002 \\
+\midrule
+Mamba-2 SSD & 32 & 0.00 & 15.04 & 15.16 & 16.29 & 15.08 & \textbf{90.43} [84.4, 96.5] & 89.02 & 101.6\% & $6.80\times 10^{-9}$ \\
+ & 128 & 0.00 & 12.07 & 11.80 & 13.01 & 14.53 & \textbf{90.16} [85.2, 95.1] & 88.87 & 101.5\% & $5.88\times 10^{-10}$ \\
+ & 256 & 0.00 & 13.91 & 14.53 & 16.76 & 15.04 & \textbf{87.93} [78.8, 97.1] & 88.71 & 99.1\% & $1.27\times 10^{-7}$ \\
+\midrule
+GLA & 32 & 1.21 & 12.42 & 12.42 & 13.16 & 13.79 & \textbf{50.39} [29.5, 71.2] & 66.68 & 75.1\% & 0.010 \\
+ & 128 & 1.80 & 12.46 & 11.41 & 12.27 & 12.66 & \textbf{42.89} [25.2, 60.6] & 54.57 & 77.9\% & 0.013 \\
+ & 256 & 1.45 & 11.88 & 10.74 & 11.25 & 12.07 & \textbf{34.34} [21.6, 47.1] & 40.70 & 83.8\% & 0.015 \\
+\midrule
+RWKV-7 & 32 & 0.86 & 8.87 & 9.96 & 12.46 & 11.41 & \textbf{49.80} [26.5, 73.1] & 68.95 & 71.9\% & 0.020 \\
+ & 128 & 1.02 & 9.84 & 9.88 & 11.60 & 13.09 & \textbf{48.05} [28.7, 67.4] & 58.79 & 81.4\% & 0.0091 \\
+ & 256 & 0.94 & 9.77 & 11.60 & 12.66 & 12.85 & \textbf{35.78} [19.0, 52.5] & 49.88 & 71.2\% & 0.041 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

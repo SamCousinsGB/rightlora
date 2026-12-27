@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering\renewcommand{\arraystretch}{0.92}
+\caption{Single-thread batch-1 CPU latency ($D=256, M=8, P=32, k=64, r=8$, fp32; top, end-to-end [E2E] at $T=4096$) and analytic memory projections vs.\ chunk-64 BPTT ($r=8$, not executed at 340M--7B; bottom). On a synthetic stream with Mamba-2-130M dimensions ($T=4096$), lazy skipping (Theorem~\ref{thm:lazy_skip}) cuts C++ latency from 1.64 to 0.09 $\mu$s/step at 5\% active (18.19$\times$, rel.\ err.\ $4.10\times 10^{-7}$). Bottom persistent totals include $\Xi_t$, LoRA-FA weights, gradient buffer (\texttt{A\_r.grad}), and Adam moments, excluding single-step spatial backward activations (measured live in Section~\ref{sec:suite3}).}
+\label{tab:suite1_speed_ram}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\multicolumn{8}{l}{\textbf{Measured Batch-1 Single-Thread CPU Speed ($\mu$s/step, median; PyTorch baseline is unfused eager)}} \\
+Cell Family & C++ $\Xi_t$ ($T{=}1024$) & Eager PyT $\Xi_t$ & $\Xi_t$ Speedup & E2E C++ ($T{=}4096$) & E2E TBPTT-$w16$ & E2E Full BPTT & vs.\ BPTT \\
+\midrule
+Mamba-2 SSD & 0.33 & 26.94 & 80.9$\times$ & 112.3 & 132.7 & 366.7 & 3.26$\times$ \\
+GLA & 0.36 & 25.39 & 70.5$\times$ & 109.8 & 118.8 & 362.4 & 3.30$\times$ \\
+Gated DeltaNet & 0.50 & 38.79 & 78.0$\times$ & 224.2 & 260.8 & 613.4 & 2.74$\times$ \\
+RWKV-7 ``Goose'' & 0.63 & 42.65 & 68.2$\times$ & 255.7 & 229.9 & 419.2 & 1.64$\times$ \\
+\midrule
+\multicolumn{8}{l}{\textbf{Analytic Memory Projection ($r{=}8$, not executed; persistent online states vs.\ chunk-64 TBPTT/BPTT)}} \\
+Model Scale & Config & $\Xi_t$ (fp16/32 MiB) & Persist.\ Tot.\ (fp16/32) & TBPTT-$w128$ (fp16) & BPTT-c64 (4k) & BPTT-c64 (128k) & 128k / Tot. \\
+\midrule
+Mamba-2-130M & $L{=}24, M{=}24, P{=}64, k{=}128$ & 1.13 / 2.25 & 4.78 / 7.31 & 76.8 MiB & 2.40 GiB & 76.8 GiB & 16444$\times$ \\
+Gated-DeltaNet-340M & $L{=}24, M{=}6, P{=}256, k{=}128$ & 0.28 / 0.56 & 4.03 / 5.81 & 82.6 MiB & 2.58 GiB & 82.6 GiB & 20974$\times$ \\
+Mamba-2-2.7B & $L{=}64, M{=}80, P{=}64, k{=}128$ & 10.00 / 20.00 & 42.50 / 65.00 & 682.5 MiB & 21.33 GiB & 682.5 GiB & 16444$\times$ \\
+RWKV-7-7B & $L{=}32, M{=}64, P{=}64, k{=}64$ & 2.00 / 4.00 & 16.00 / 24.00 & 449.0 MiB & 14.03 GiB & 449.0 GiB & 28736$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

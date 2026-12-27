@@ -1,0 +1,40 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.90}
+\caption{Complete mechanistic ablation results ($n=10$; D2 online Acc $n=5$; visualized in Figure~\ref{fig:suite2_ablations}): D1 rank Pareto, D2 depth ($L\in\{2,4,6\}$), D4 optimizer ablation ($p_{\text{Holm}}\le 2.3\times 10^{-7}$ under stateless SGD), and D3 hop \& frozen-$B_r$ ablation (unfrozen-$B_r$ $d{=}0$ drops $-54.5$ to $-60.5$ pts, $p_{\text{Holm}}\le 6.1\times 10^{-5}$; exact full-trace adds $d_{\mathrm{in}}/r$ RAM).}
+\label{tab:suite2_ablations}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Setting & $d{=}0$ & TBPTT ($w4$ / $w16$) & \textbf{RightLoRA ($\Xi_t$)} & Full BPTT & Aux.\ Metric / Stat \\
+\midrule
+\multicolumn{6}{l}{\textit{D1: Rank Sweep (GDN, MQAR $\Delta_{\mathrm{lag}}{=}128$ Acc \% vs.\ $w4$; Py$\to$MD Half-2 BPB RightLoRA/Block-BPTT)}} \\
+Rank $r{=}2$ (1,024 B) & 13.98 & 11.09 & \textbf{37.15} & 42.97 & Py$\to$MD 5.2684 / 5.2452 \\
+Rank $r{=}4$ (2,048 B) & 12.81 & 12.38 & \textbf{59.18} & 63.79 & Py$\to$MD 5.0936 / 5.0690 \\
+Rank $r{=}8$ (4,096 B) & 12.97 & 14.57 & \textbf{81.68} & 90.16 & Py$\to$MD 4.8824 / 4.8566 \\
+Rank $r{=}16$ (8,192 B) & 18.91 & 18.95 & \textbf{87.11} & 95.27 & Py$\to$MD 4.7357 / 4.7100 \\
+\midrule
+\multicolumn{6}{l}{\textit{D2: Depth Sweep (MQAR $\Delta_{\mathrm{lag}}{=}128$ Acc \% vs.\ $w16$; L1 Cos $\Xi_t$ vs.\ $d{=}0$)}} \\
+GDN $L2$ ($n{=}5$) & 12.11 & 17.11 & \textbf{75.00} & 89.22 & L1 cos 0.867 vs.\ 0.319 \\
+GDN $L4$ ($n{=}5$) & 18.28 & 30.70 & \textbf{94.53} & 90.16 & L1 cos 0.745 vs.\ 0.274 \\
+GDN $L6$ ($n{=}5$) & 20.23 & 51.41 & \textbf{89.92} & 93.13 & L1 cos 0.626 vs.\ 0.238 \\
+Mamba-2 $L2$ ($n{=}5$) & 12.42 & 16.41 & \textbf{90.55} & 92.73 & L1 cos 0.836 vs.\ 0.195 \\
+Mamba-2 $L4$ ($n{=}5$) & 12.34 & 20.16 & \textbf{86.33} & 92.34 & L1 cos 0.669 vs.\ 0.187 \\
+Mamba-2 $L6$ ($n{=}5$) & 11.88 & 22.42 & \textbf{86.02} & 90.00 & L1 cos 0.581 vs.\ 0.219 \\
+\midrule
+\multicolumn{6}{l}{\textit{D4: Optimizer Ablation (MQAR $\Delta_{\mathrm{lag}}{=}128$ Acc \% vs.\ $w4$; CodeLM tail-100 BPT RightLoRA vs.\ $d{=}0$)}} \\
+GDN Adam & 12.97 & 14.57 & \textbf{81.68} & 90.16 & $p_{\text{Holm}}=$ $8.18\times 10^{-6}$ (Code 1.96 vs.\ 4.00) \\
+GDN Pure SGD & 15.51 & 17.42 & \textbf{84.49} & 83.24 & $p_{\text{Holm}}=$ $3.22\times 10^{-8}$ (Code 2.19 vs.\ 4.07) \\
+GDN SGD+mom & 14.38 & 15.86 & \textbf{76.84} & 78.95 & $p_{\text{Holm}}=$ $1.88\times 10^{-5}$ (--) \\
+Mamba-2 Adam & 12.07 & 11.80 & \textbf{90.16} & 88.87 & $p_{\text{Holm}}=$ $1.27\times 10^{-10}$ (Code 2.54 vs.\ 5.37) \\
+Mamba-2 Pure SGD & 9.84 & 9.26 & \textbf{81.88} & 83.32 & $p_{\text{Holm}}=$ $2.28\times 10^{-7}$ (Code 2.75 vs.\ 5.94) \\
+Mamba-2 SGD+mom & 14.02 & 11.76 & \textbf{82.27} & 77.46 & $p_{\text{Holm}}=$ $4.62\times 10^{-8}$ (--) \\
+\midrule
+\multicolumn{6}{l}{\textit{D3: 1-Hop \& Frozen-$B_r$ Ablation (MQAR $\Delta_{\mathrm{lag}}{=}128$ Acc \%; separate column layout below)}} \\
+Architecture & \textbf{0-Hop $\Xi_t$ (1.0$\times$)} & 1-Hop $\Psi_t$ (2.1$\times$) & Unfrz-$B_r$ $d{=}0$ & Unfrz-$B_r$ FullTr ($d_{\mathrm{in}}/r\times$) & Py$\to$MD (0h / FullTr) \\
+\midrule
+GDN & \textbf{81.68} & 79.02 & 27.23 & 89.53 & 4.882 / 4.747 \\
+Mamba-2 & \textbf{90.16} & 88.79 & 29.65 & 98.52 & 4.908 / 4.824 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

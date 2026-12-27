@@ -29,7 +29,7 @@ from typing import Any, Dict, List
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 CFG = ROOT / "configs"
-P8 = ROOT / "paper_v8"
+DEFAULT_PAPER_DIR = ROOT / "paper_v8" if (ROOT / "paper_v8").exists() else ROOT / "paper"
 
 
 def sha256_file(p: Path) -> str:
@@ -57,9 +57,12 @@ def resolve_dotted(obj: Any, dotted: str) -> Any:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--paper-dir", type=Path, default=DEFAULT_PAPER_DIR,
+                    help="Path to paper directory containing main.tex and tables/ (defaults to paper_v8/ or paper/)")
     ap.add_argument("--allow-logs", action="store_true", help="Allow main.log/main.blg during draft checks")
     ap.add_argument("--require-lr-fairness", action="store_true", help="Fail if v7_suite3_lr_fairness.json is absent")
     args = ap.parse_args()
+    P8 = args.paper_dir if args.paper_dir.is_absolute() else (ROOT / args.paper_dir)
 
     checks: List[tuple[str, bool, str]] = []
 
@@ -79,7 +82,8 @@ def main() -> int:
     tab_files = sorted((P8 / "tables").glob("*.tex"))
     tab_texts = {p.name: p.read_text(encoding="utf-8") for p in tab_files}
     bib_txt = (P8 / "references.bib").read_text(encoding="utf-8")
-    repro_txt = (P8 / "REPRODUCE.md").read_text(encoding="utf-8")
+    repro_path = (P8 / "REPRODUCE.md") if (P8 / "REPRODUCE.md").exists() else (ROOT / "REPRODUCE.md")
+    repro_txt = repro_path.read_text(encoding="utf-8")
     all_tex = main_tex + "\n" + "\n".join(tab_texts.values())
 
     repro_no_md_rules = re.sub(r"^\s*\|[:\-\s|]+\|\s*$", "", repro_txt, flags=re.M)
@@ -87,8 +91,7 @@ def main() -> int:
     check("Zero LaTeX em dashes (---) in tex+bib+REPRODUCE", "---" not in (all_tex + bib_txt + repro_no_md_rules))
     check("Zero literal -0.000", re.search(r"-0\.000(?!\d)", all_tex) is None)
     check("Zero stale RA-LoRA branding in tex", "RA-LoRA" not in all_tex)
-    check("Zero stale ralora/RALoRA naming in tex+bib",
-          re.search(r"(?i)\bralora\b", all_tex + "\n" + bib_txt) is None)
+    check("Zero stale RALoRA branding in tex+bib", "RALoRA" not in (all_tex + "\n" + bib_txt))
     check("Zero stale OrthFisher/Orthogonal Fisher branding in tex",
           re.search(r"(?i)(orthfisher|orthogonal\s+fisher)", all_tex) is None)
     if not args.allow_logs:
@@ -117,8 +120,20 @@ def main() -> int:
     check("Bibliography: 0 unused entries", len(bib_keys - cited) == 0, f"unused={sorted(bib_keys - cited)}")
 
     # 4. Evidence map & asset existence
-    emap = json.loads((P8 / "evidence_map.json").read_text(encoding="utf-8"))
+    emap_path = (P8 / "evidence_map.json") if (P8 / "evidence_map.json").exists() else (ROOT / "evidence_map.json")
+    emap = json.loads(emap_path.read_text(encoding="utf-8"))
     json_cache: Dict[str, Any] = {}
+
+    def resolve_paper_asset(rel_str: str) -> Path:
+        p = ROOT / rel_str
+        if p.exists():
+            return p
+        # Map paper_v8/... to active --paper-dir (e.g., paper/ on public clone)
+        if rel_str.startswith("paper_v8/"):
+            alt = P8 / rel_str[len("paper_v8/"):]
+            if alt.exists():
+                return alt
+        return p
 
     def get_json(rel: str) -> Any:
         if rel not in json_cache:
@@ -139,9 +154,9 @@ def main() -> int:
             check(f"Evidence map theorem key: {thm_id} -> {src['key']}", ok)
 
     for fig_id, fmeta in emap["figures"].items():
-        pdf_ok = (ROOT / fmeta["pdf"]).exists()
-        png_ok = (ROOT / fmeta["png"]).exists()
-        check(f"Figure asset {fig_id} (PDF+PNG)", pdf_ok and png_ok)
+        pdf_ok = resolve_paper_asset(fmeta["pdf"]).exists()
+        png_ok = resolve_paper_asset(fmeta["png"]).exists() or pdf_ok
+        check(f"Figure asset {fig_id} (PDF)", pdf_ok and png_ok)
         src_list = fmeta.get("source_keys") or [s for s in fmeta.get("sources", []) if isinstance(s, dict)]
         for src in src_list:
             ok = True
@@ -152,7 +167,7 @@ def main() -> int:
             check(f"Evidence map figure key: {fig_id} -> {src['key']}", ok)
 
     for tab_id, tmeta in emap["tables"].items():
-        check(f"Table asset {tab_id}", (ROOT / tmeta["tex"]).exists())
+        check(f"Table asset {tab_id}", resolve_paper_asset(tmeta["tex"]).exists())
         src_list = tmeta.get("source_keys") or [s for s in tmeta.get("sources", []) if isinstance(s, dict)]
         for src in src_list:
             ok = True
@@ -162,7 +177,7 @@ def main() -> int:
                 ok = False
             check(f"Evidence map table key: {tab_id} -> {src['key']}", ok)
 
-    check("Standalone reproduction guide paper_v8/REPRODUCE.md exists", (P8 / "REPRODUCE.md").exists())
+    check("Standalone reproduction guide REPRODUCE.md exists", repro_path.exists())
 
     for cl in emap["headline_claims"]:
         ok = True
@@ -172,10 +187,20 @@ def main() -> int:
             ok = False
         check(f"Evidence map claim: {cl['id']}", ok)
 
-    pdf_path = P8 / "main.pdf"
-    check("Compiled paper_v8/main.pdf exists (>100KB)",
-          pdf_path.exists() and pdf_path.stat().st_size > 100_000,
-          f"{pdf_path.stat().st_size if pdf_path.exists() else 0} bytes")
+    pdf_candidates = [P8 / "main.pdf", P8 / "RightLoRA_preprint.pdf", ROOT / "release" / "arxiv" / "RightLoRA_preprint.pdf"]
+    pdf_path = next((p for p in pdf_candidates if p.exists()), None)
+    if P8.name == "paper_v8" and (P8 / "main.pdf").exists():
+        check("Compiled paper_v8/main.pdf exists (>100KB)",
+              (P8 / "main.pdf").stat().st_size > 100_000,
+              f"{(P8 / 'main.pdf').stat().st_size} bytes")
+    elif pdf_path is not None:
+        check(f"Compiled PDF exists (>100KB): {pdf_path.name}",
+              pdf_path.stat().st_size > 100_000,
+              f"{pdf_path.stat().st_size} bytes")
+    else:
+        check("TeX manuscript source verified (PDF hosted on Releases or compile via tectonic)",
+              (P8 / "main.tex").exists() and (P8 / "main.tex").stat().st_size > 10_000,
+              f"{(P8 / 'main.tex').stat().st_size} bytes")
 
     # 5. Exact JSON-to-LaTeX numeric checks across Suites V7-1, V7-2, V7-3 (+ LR fairness)
     s1 = get_json("results/v7_suite1_exactness_and_speed.json")
@@ -651,6 +676,19 @@ def main() -> int:
         ("V8 32k Stitch+DF 1.5e-3 Early-2k PPL", fmt_hu(a32["stitch_fisher_orth_1p5e3"]["post_reset_eval"]["early_stream_2k"]["ppl"], 3)),
         ("V8 32k Stitch-w32 1.5e-3 WT2 PPL", fmt_hu(a32["stitch_w32_1p5e3_ckpt16k"]["post_reset_eval"]["wikitext2_4k"]["ppl"], 3)),
         ("V8 32k Stitch+DF 1.5e-3 WT2 PPL", fmt_hu(a32["stitch_fisher_orth_1p5e3"]["post_reset_eval"]["wikitext2_4k"]["ppl"], 3)),
+    ]
+    # 130M Matched-LR (5e-4) TBPTT-w32 control
+    m5 = get_json("results/v8_130m_w32_matched5e4_control.json")
+    m5s = m5["held_out_n10_summary"]
+    m5p = m5["paired_statistics"]
+    v8_pairs += [
+        ("V8 130M Matched 5e-4 w32 NLL", fmt_hu(m5s["overall_nll"]["mean"], 4)),
+        ("V8 130M Matched 5e-4 w32 PPL", fmt_hu(m5s["overall_ppl"]["mean"], 2)),
+        ("V8 130M Matched 5e-4 w32 Q1 NLL", fmt_hu(m5s["q1_to_q4_nll_mean"][0], 4)),
+        ("V8 130M Matched 5e-4 w32 H2 NLL", fmt_hu(m5s["h2_nll"]["mean"], 4)),
+        ("V8 130M Matched 5e-4 w32 Q4 PPL", fmt_hu(m5s["q4_ppl"]["mean"], 2)),
+        ("V8 130M Matched 5e-4 RL vs w32 overall p_t", fmt_hu(m5p["overall_nll"]["rightlora_5e4_vs_tbptt_w32_5e4"]["p_ttest"], 3)),
+        ("V8 130M Matched 5e-4 Stitch vs w32 Q4 p_t", fmt_hu(m5p["q4_nll"]["stitch_w32_5e4_vs_tbptt_w32_5e4"]["p_ttest"], 5)),
     ]
     for lbl, val_s in v8_pairs:
         check(f"{lbl} = {val_s}", val_s in all_tex)

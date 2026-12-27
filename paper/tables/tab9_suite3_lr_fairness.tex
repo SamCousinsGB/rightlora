@@ -1,0 +1,30 @@
+\begin{table}[htbp]
+\centering\renewcommand{\arraystretch}{0.92}
+\caption{Independent baseline LR-fairness verification for Section~\ref{sec:suite3}. Top: Schema-shift dev seed 35001 sweep over $\{5\times 10^{-4}, 1\times 10^{-3}, 1.5\times 10^{-3}, 3\times 10^{-3}, 5\times 10^{-3}\}$ and held-out re-evaluation on seeds 51001--51005 whenever a baseline improved over locked $1.5\times 10^{-3}$. Bottom: Basque dev article (\texttt{wiki\_eu\_ai.txt}) sweep over $\{10^{-4}, 2\times 10^{-4}, 5\times 10^{-4}, 10^{-3}\}$ and 5-article held-out re-evaluation; $p_t$ values in the bottom block compare each arm against Frozen (direct vs.\ RightLoRA at $10^{-4}$: $p_t=0.601$ for $d{=}0$, $p_t=0.559$ for $w4$, indistinguishable). Seed 51002 diagnostic (RWKV-7): Full BPTT Q2=28.13\% (vs.\ 73.18\% on other 4 seeds) before jumping to Q3=92.71\%, and RightLoRA tracks the same delayed onset (Q3=39.58\%, Q4=62.50\% vs.\ 95.83\% on other 4 seeds).}
+\label{tab:suite3_lr_fairness}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+\multicolumn{6}{l}{\textbf{Schema-Shift Dev Sweep (Seed 35001) \& Held-Out Re-Eval (51001--51005)}} \\
+Model & Arm & Dev @ $1.5\times 10^{-3}$ & Dev-Opt LR & Dev Best Acc (NLL) & Held-Out Re-Eval (5 Seeds) \\
+\midrule
+RWKV-7-0.1B & Online $d{=}0$ & 38.02\% & $3\times 10^{-3}$ & 43.75\% (1.5538) & 28.65\% (Q4 32.71\%, $p_{\text{Holm}}=0.0173$) \\
+ & TBPTT-$w4$ & 40.89\% & $1.5\times 10^{-3}$ & 40.89\% (1.5136) & Unchanged (peaks at $1.5\times 10^{-3}$) \\
+ & RightLoRA ($\Xi_t$) & 69.53\% & $1\times 10^{-3}$ & 72.40\% (0.7696) & Locked $1.5\times 10^{-3}$ retained \\
+Mamba-2-130M & Online $d{=}0$ & 42.97\% & $1.5\times 10^{-3}$ & 42.97\% (1.4453) & Unchanged (peaks at $1.5\times 10^{-3}$) \\
+ & TBPTT-$w4$ & 60.42\% & $1.5\times 10^{-3}$ & 60.42\% (1.0784) & Unchanged (peaks at $1.5\times 10^{-3}$) \\
+ & RightLoRA ($\Xi_t$) & 71.88\% & $1.5\times 10^{-3}$ & 71.88\% (0.7962) & Locked $1.5\times 10^{-3}$ retained \\
+\midrule
+\multicolumn{6}{l}{\textbf{Basque Wikipedia Dev Sweep (\texttt{wiki\_eu\_ai.txt}) \& 5-Doc Held-Out Re-Eval}} \\
+Model & Arm & Dev @ $5\times 10^{-4}$ & Dev-Opt LR & Dev Best NLL (PPL) & Held-Out Re-Eval (5 Articles) \\
+\midrule
+Mamba-2-130M (OOD) & Online $d{=}0$ & 4.4595 & $5\times 10^{-4}$ & 4.4595 (PPL 86.45) & Unchanged (peaks at $5\times 10^{-4}$) \\
+ & TBPTT-$w4$ & 4.4541 & $5\times 10^{-4}$ & 4.4541 (PPL 85.97) & Unchanged (peaks at $5\times 10^{-4}$) \\
+ & RightLoRA ($\Xi_t$) & 4.4441 & $5\times 10^{-4}$ & 4.4441 (PPL 85.12) & Unchanged (peaks at $5\times 10^{-4}$) \\
+RWKV-7-0.1B (in-dist.) & Online $d{=}0$ & 2.8950 & $1\times 10^{-4}$ & 2.8758 (PPL 17.74) & 2.8510 (PPL 17.37, $p_t=0.100$ vs.\ Frozen) \\
+ & TBPTT-$w4$ & 2.8929 & $1\times 10^{-4}$ & 2.8750 (PPL 17.72) & 2.8511 (PPL 17.37, $p_t=0.031$ vs.\ Frozen) \\
+ & RightLoRA ($\Xi_t$) & 2.8903 & $1\times 10^{-4}$ & 2.8730 (PPL 17.69) & 2.8499 (PPL 17.35, $p_t=0.635$ vs.\ Frozen) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

@@ -2,7 +2,7 @@
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SamCousinsGB/rightlora/blob/main/examples/rightlora_colab.ipynb)
 [![CI](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml/badge.svg)](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640126.svg)](https://doi.org/10.5281/zenodo.25640126)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640125.svg)](https://doi.org/10.5281/zenodo.25640125)
 [![Website](https://img.shields.io/badge/Website-dendritic.uk-d8b254)](https://dendritic.uk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -149,7 +149,7 @@ python scripts/verify_v8_paper_numbers.py --require-lr-fairness
 
 ## Paper, Reproduction & Citation
 
-- Preprint (Zenodo): [https://doi.org/10.5281/zenodo.25640126](https://doi.org/10.5281/zenodo.25640126)
+- Preprint (Zenodo, all versions): [https://doi.org/10.5281/zenodo.25640125](https://doi.org/10.5281/zenodo.25640125) (v1.1.0: [10.5281/zenodo.25695933](https://doi.org/10.5281/zenodo.25695933))
 - Author: Sam Cousins ([dendritic.uk](https://dendritic.uk) | [ORCID](https://orcid.org/0009-0004-6233-9920) | [Google Scholar](https://scholar.google.com/citations?user=mbJu-icAAAAJ&hl=en))
 - Experiment scripts, sealed JSON logs, and full reproduction commands: [REPRODUCE.md](REPRODUCE.md)
 - Core SHA-256 hash reconciliation (pre-rename `ralora` to `rightlora` + unified diffs): [docs/CORE_HASH_CHANGELOG.md](docs/CORE_HASH_CHANGELOG.md)
@@ -162,8 +162,8 @@ python scripts/verify_v8_paper_numbers.py --require-lr-fairness
   year      = {2026},
   month     = dec,
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25640126},
-  url       = {https://doi.org/10.5281/zenodo.25640126}
+  doi       = {10.5281/zenodo.25640125},
+  url       = {https://doi.org/10.5281/zenodo.25640125}
 }
 ```
 

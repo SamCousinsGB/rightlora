@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml/badge.svg)](https://github.com/SamCousinsGB/rightlora/actions/workflows/ci.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25640126.svg)](https://doi.org/10.5281/zenodo.25640126)
+[![Website](https://img.shields.io/badge/Website-dendritic.uk-d8b254)](https://dendritic.uk)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0004--6233--9920-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0004-6233-9920)
 [![Google Scholar](https://img.shields.io/badge/Google%20Scholar-Sam%20Cousins-4285F4?logo=googlescholar&logoColor=white)](https://scholar.google.com/citations?user=mbJu-icAAAAJ&hl=en)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -124,7 +125,7 @@ python scripts/p3_unit_checks.py
 ## Paper & Reproduction
 
 - Preprint (Zenodo DOI): [https://doi.org/10.5281/zenodo.25640126](https://doi.org/10.5281/zenodo.25640126)
-- Author: Sam Cousins ([ORCID: 0009-0004-6233-9920](https://orcid.org/0009-0004-6233-9920) | [Google Scholar](https://scholar.google.com/citations?user=mbJu-icAAAAJ&hl=en))
+- Author: Sam Cousins ([dendritic.uk](https://dendritic.uk) | [ORCID: 0009-0004-6233-9920](https://orcid.org/0009-0004-6233-9920) | [Google Scholar](https://scholar.google.com/citations?user=mbJu-icAAAAJ&hl=en))
 - Full experiment scripts, sealed JSON logs, and reproduction commands: [REPRODUCE.md](REPRODUCE.md)
 - Complete theorem-to-log provenance and extension SHA-256 digests: [evidence_map.json](evidence_map.json)
 - Six core files (`src/rightlora/*.py` + `csrc/rightlora_avx2_kernel.cpp`) are SHA-256-locked in `configs/protocol_rightlora.json`.

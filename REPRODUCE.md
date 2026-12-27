@@ -87,6 +87,10 @@ python scripts/v7_r3_w32_baselines.py
 # -> results/v8_130m_w32_matched5e4_control.json
 python scripts/v8_130m_w32_matched5e4_control.py
 
+# Matched-LR 130M Stitch-w32 (1e-3) and 1.3B d=0 / TBPTT-w4 (1.5e-3) controls (GPU)
+# -> results/v8_audit_r2_controls.json
+python scripts/v8_audit_r2_controls.py
+
 # Exact fp64 unit checks for RightLoRA-Stitch-w (w=1 == 0-hop, w=T == Full BPTT, alpha != r)
 # -> results/v8_stitch_unit_checks.json
 python scripts/v8_log_stitch_unit_checks.py

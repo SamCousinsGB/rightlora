@@ -1,23 +1,23 @@
 {
   "suite": "V7-R1-Controls",
-  "protocol_id": "RightLoRA_blind51001",
-  "rightlora_version": "0.7.0",
-  "rightlora_sha256_verification": {
+  "protocol_id": "RALoRA_v7_blind51001",
+  "ralora_version": "0.7.0",
+  "ralora_sha256_verification": {
     "protocol_exists": true,
     "protocol_sha256_match": true,
     "mismatches": [],
     "live_hashes": {
-      "src/rightlora/__init__.py": "96d7d34358574e2ce4c09edff166d072adb4a062f1f6d00ec13341a53b0eda16",
-      "src/rightlora/adapters.py": "0a8e8b54f7e87eb8f88fa406ccec284063bd87252c94a220b5693c112e733f75",
-      "src/rightlora/cells.py": "4afa4d88549a5c2d2f359b2f768bfc45e2c1accea6a234d590183bf716cf2338",
-      "src/rightlora/fast_cpp.py": "19669eb529e62b84ba838b1d5c7f45c995432315616c9ab207793631b8abb334",
-      "src/rightlora/verify.py": "85351a6df7b706110f7ef7a74c2acaf3d19706ed5296482887167c3923d022e4",
-      "csrc/rightlora_avx2_kernel.cpp": "8beec107a595a63300af466a625b4f9e4aa1dece7b69a7df8d7b796fa7a34b8d"
+      "src/ralora/__init__.py": "96d7d34358574e2ce4c09edff166d072adb4a062f1f6d00ec13341a53b0eda16",
+      "src/ralora/adapters.py": "0a8e8b54f7e87eb8f88fa406ccec284063bd87252c94a220b5693c112e733f75",
+      "src/ralora/cells.py": "4afa4d88549a5c2d2f359b2f768bfc45e2c1accea6a234d590183bf716cf2338",
+      "src/ralora/fast_cpp.py": "19669eb529e62b84ba838b1d5c7f45c995432315616c9ab207793631b8abb334",
+      "src/ralora/verify.py": "85351a6df7b706110f7ef7a74c2acaf3d19706ed5296482887167c3923d022e4",
+      "csrc/ralora_avx2_kernel.cpp": "8beec107a595a63300af466a625b4f9e4aa1dece7b69a7df8d7b796fa7a34b8d"
     }
   },
   "control1_codelm_lr_and_carryover": {
     "description": "CodeLM-Shift Block-BPTT extended LR sweep (dev-tuned, zero leakage) and cross-block Xi_t trace carryover isolation (ra_lora_0hop vs ra_lora_0hop_block_reset vs Block-BPTT).",
-    "checkpoint_source": "./.cache/v7_r1_controls_ckpts",
+    "checkpoint_source": "<scratch>/v7_r1_controls_ckpts",
     "used_existing_suite2_cache": false,
     "suite2_checkpoint_parity_max_abs_diff": 0.0,
     "suite2_online_lr015_replay_max_abs_diff": 0.0,
@@ -601,7 +601,7 @@
       "gated_deltanet": {
         "arms": {
           "ra_lora_0hop_suite2_lr015": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -959,7 +959,7 @@
             }
           },
           "ra_lora_0hop_unconstrained": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -1317,7 +1317,7 @@
             }
           },
           "ra_lora_0hop_block_reset_matched015": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -1675,7 +1675,7 @@
             }
           },
           "ra_lora_0hop_block_reset_req_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.25)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.25)",
             "lr": 0.25,
             "full_bpt": {
               "n": 10,
@@ -2033,7 +2033,7 @@
             }
           },
           "ra_lora_0hop_block_reset_ext_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.5)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.5)",
             "lr": 0.5,
             "full_bpt": {
               "n": 10,
@@ -3465,7 +3465,7 @@
             }
           },
           "ra_lora_0hop_unconstrained_fullbpt_opt": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, dev-opt full_bpt lr=0.25)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, dev-opt full_bpt lr=0.25)",
             "lr": 0.25,
             "full_bpt": {
               "n": 10,
@@ -5051,7 +5051,7 @@
       "mamba2_ssd": {
         "arms": {
           "ra_lora_0hop_suite2_lr015": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -5409,7 +5409,7 @@
             }
           },
           "ra_lora_0hop_unconstrained": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -5767,7 +5767,7 @@
             }
           },
           "ra_lora_0hop_block_reset_matched015": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -6125,7 +6125,7 @@
             }
           },
           "ra_lora_0hop_block_reset_req_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.25)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.25)",
             "lr": 0.25,
             "full_bpt": {
               "n": 10,
@@ -6483,7 +6483,7 @@
             }
           },
           "ra_lora_0hop_block_reset_ext_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.5)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.5)",
             "lr": 0.5,
             "full_bpt": {
               "n": 10,
@@ -7915,7 +7915,7 @@
             }
           },
           "ra_lora_0hop_unconstrained_fullbpt_opt": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, dev-opt full_bpt lr=1.0)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, dev-opt full_bpt lr=1.0)",
             "lr": 1.0,
             "full_bpt": {
               "n": 10,
@@ -9501,7 +9501,7 @@
       "rwkv7_goose": {
         "arms": {
           "ra_lora_0hop_suite2_lr015": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, Suite 2 lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -9859,7 +9859,7 @@
             }
           },
           "ra_lora_0hop_unconstrained": {
-            "label": "RightLoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
+            "label": "RA-LoRA 0-hop (persistent Xi_t, dev-opt lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -10217,7 +10217,7 @@
             }
           },
           "ra_lora_0hop_block_reset_matched015": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, matched lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -10575,7 +10575,7 @@
             }
           },
           "ra_lora_0hop_block_reset_req_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.1)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.25] lr=0.1)",
             "lr": 0.1,
             "full_bpt": {
               "n": 10,
@@ -10933,7 +10933,7 @@
             }
           },
           "ra_lora_0hop_block_reset_ext_grid": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.15)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, dev-opt on [0.01..0.5] lr=0.15)",
             "lr": 0.15,
             "full_bpt": {
               "n": 10,
@@ -12365,7 +12365,7 @@
             }
           },
           "ra_lora_0hop_block_reset_req_fullbpt_opt": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, req grid full_bpt lr=0.25)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, req grid full_bpt lr=0.25)",
             "lr": 0.25,
             "full_bpt": {
               "n": 10,
@@ -12723,7 +12723,7 @@
             }
           },
           "ra_lora_0hop_block_reset_ext_fullbpt_opt": {
-            "label": "RightLoRA 0-hop (block-reset Xi_t, ext grid full_bpt lr=0.25)",
+            "label": "RA-LoRA 0-hop (block-reset Xi_t, ext grid full_bpt lr=0.25)",
             "lr": 0.25,
             "full_bpt": {
               "n": 10,

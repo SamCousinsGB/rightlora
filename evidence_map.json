@@ -270,6 +270,14 @@
         {
           "log": "results/v8_130m_w32_matched5e4_control.json",
           "key": "paired_statistics/overall_nll/stitch_w32_5e4_vs_tbptt_w32_5e4"
+        },
+        {
+          "log": "results/v8_audit_r2_controls.json",
+          "key": "part1_130m_stitch_w32_1e3"
+        },
+        {
+          "log": "results/v8_audit_r2_controls.json",
+          "key": "part2_1b_d0_and_w4_1p5e3"
         }
       ]
     },
@@ -544,7 +552,8 @@
         "results/p3_gate2a_exact_paper2_induction.json",
         "results/p3_gate2b_basque8k_stitch_gpu.json",
         "results/p3_gate2b_fair_controls_and_en8k.json",
-        "results/v8_130m_w32_matched5e4_control.json"
+        "results/v8_130m_w32_matched5e4_control.json",
+        "results/v8_audit_r2_controls.json"
       ],
       "source_keys": [
         {
@@ -582,6 +591,14 @@
         {
           "log": "results/v8_130m_w32_matched5e4_control.json",
           "key": "paired_statistics/overall_nll/stitch_w32_5e4_vs_tbptt_w32_5e4"
+        },
+        {
+          "log": "results/v8_audit_r2_controls.json",
+          "key": "part1_130m_stitch_w32_1e3"
+        },
+        {
+          "log": "results/v8_audit_r2_controls.json",
+          "key": "part2_1b_d0_and_w4_1p5e3"
         }
       ]
     },

@@ -38,6 +38,7 @@ Earlier experiment logs (Sections 5 to 6.5) were executed while the package dire
 | `results/v7_suite3_lr_fairness.json` | Pre-rename (`ralora`) | Mamba-2 / GLA / GDN / RWKV-7 only (unaffected by mLSTM edit or rename) |
 | `results/v7_suite3_pretrained_llm_cpu.json` | Pre-rename (`ralora`) | Mamba-2 / GLA / GDN / RWKV-7 only (unaffected by mLSTM edit or rename) |
 | `results/v8_130m_w32_matched5e4_control.json` | Post-rename (`rightlora`, 6/6 match) | Executed on current core hashes |
+| `results/v8_audit_r2_controls.json` | Post-rename (`rightlora`, 6/6 match) | Executed on current core hashes |
 | `results/v8_stitch_unit_checks.json` | Post-rename (`rightlora`, 6/6 match) | Executed on current core hashes |
 
 ## Exact Unified Diffs Between Pre-Rename and Post-Rename Core Files

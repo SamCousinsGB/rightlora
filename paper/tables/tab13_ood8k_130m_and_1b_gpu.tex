@@ -1,49 +1,49 @@
 \begin{table}[t]
-\centering\renewcommand{\arraystretch}{0.87}
-\caption{Long-horizon unmodified 8,192-token streaming ($0$ 16-gram overlap, $n=1$ dev article per suite, interior dev-tuned LRs, ephemeral single-stream TTA from $A_r=0$; RightLoRA rows shaded, best numeric value per column bolded within each sub-block). Top (24L 130M un-reset Basque, unified 5-way Holm): RightLoRA ($\mathrm{lr}=5\times 10^{-4}$) beats Frozen, Frozen+r2048, $d{=}0$, and $w4$ overall (10/10) and beats both dev-tuned TBPTT-$w32$ ($\mathrm{lr}=10^{-3}$, GPU fp32 verified $1.01\times 10^{-5}$ vs.\ CPU \texttt{eu\_01}) and matched-$5\times 10^{-4}$ TBPTT-$w32$ in pre-collapse Q1 (10/10; matched $p_t=1.96\times 10^{-5}$, 5-way $p_{\text{Holm}}=3.23\times 10^{-5}$). At matched $5\times 10^{-4}$, 0-hop RightLoRA and TBPTT-$w32$ ($92.48$ PPL) tie overall ($p_t=0.222$) and in H2/Q4 ($p_t\ge 0.112$); dev-tuned $10^{-3}$ TBPTT-$w32$ ($89.18$ PPL, Q4 $87.09$) leads overall and H2/Q4 largely via its $2\times$ higher LR. Middle-top (48L 1.3B un-reset Basque, unified 6-way Holm): Frozen collapses near 3k tokens; un-reset adapting arms repair collapse (paying a $+0.0486$-nat Q1 transient vs.\ Frozen, $p_{\text{Holm}}=0.003383$), where RightLoRA beats $d{=}0$ (10/10), $w4$ (9/10; two-pass implementation inflates $w4$ runtime/VRAM; note $d{=}0$ and $w4$ were evaluated on the original $[10^{-4}, 3\times 10^{-3}]$ grid and not re-run at Table~\ref{tab:stitch}'s $1.5\times 10^{-3}$), non-overlapping $w128$ (10/10, $4\times$ fewer updates: 64 vs.\ 256 steps), and SVD-$B_r$ (10/10), while tying $w32$ ($p_t=0.140$). Middle-bottom (48L 1.3B collapse-free reset-every-2048 Basque, unified 4-way Holm): Q1 ($0\text{--}2047$) ends where the first reset fires (Frozen Q1 $= 3.3304$ either way); removing post-3k Q2--Q4 collapse shifts the dev-optimal LR down $4\times$ ($5\times 10^{-4}$ vs.\ $2\times 10^{-3}$), eliminating the $2\times 10^{-3}$ Q1 overshoot (9/10 improve vs.\ Frozen, $p_t=0.0058$). RightLoRA+r2048 ($25.92$ PPL) beats Frozen+r2048, $d{=}0$+r2048, and matched TBPTT-$w32$+r2048 ($26.23$ PPL) on 10/10 articles overall ($p_{\text{Holm}}=1.75\times 10^{-4}$, $p_{w,\text{Holm}}=0.00781$) and H2 (10/10, $p_{\text{Holm}}=2.22\times 10^{-4}$) in $48$ MiB less VRAM. $^\dagger$4/10 runs experienced GPU contention ($215\text{--}350$ t/s); the 6 uncontended runs average $555$ t/s, slightly faster than RightLoRA+r2048 ($541.7$ t/s). Bottom (48L 1.3B English $n=6$, 4-way Holm): TBPTT-$w32$ attains the lowest overall NLL (5/6 wins vs.\ 0-hop RightLoRA, n.s., $p_{\text{Holm}}=0.452$); 0-hop RightLoRA recovers Q4 drift vs.\ Frozen ($p_{\text{Holm}}=0.0224$, 6/6) and leads $d{=}0$ in Q4 on 6/6 files ($p_{\text{Holm}}=0.310$, $p_{w,\text{Holm}}=0.125$). Boundary-stitched \texttt{RightLoRA-Stitch-}$w32$ comparisons appear in Table~\ref{tab:stitch}.}
+\centering\renewcommand{\arraystretch}{0.90}\setlength{\tabcolsep}{2.8pt}
+\caption{Long-horizon unmodified 8,192-token streaming ($0$ 16-gram overlap, $n=1$ dev article per suite, interior dev-tuned LRs, ephemeral single-stream TTA from $A_r=0$; RightLoRA rows shaded, best value per column bolded within each sub-block; all four blocks report Q1 / H2 NLL). Top (24L 130M un-reset Basque, unified 5-way Holm): RightLoRA ($\mathrm{lr}=5\times 10^{-4}$) beats Frozen, Frozen+r2048, $d{=}0$, and $w4$ overall (10/10) and beats both dev-tuned TBPTT-$w32$ ($\mathrm{lr}=10^{-3}$, GPU fp32 verified $1.01\times 10^{-5}$ vs.\ CPU \texttt{eu\_01}) and matched-$5\times 10^{-4}$ TBPTT-$w32$ in pre-collapse Q1 (10/10; matched $p_t=1.96\times 10^{-5}$, 5-way $p_{\text{Holm}}=3.23\times 10^{-5}$). At matched $5\times 10^{-4}$, 0-hop RightLoRA and TBPTT-$w32$ ($92.48$ PPL) tie overall ($p_t=0.222$) and in H2/Q4 ($p_t\ge 0.112$); dev-tuned $10^{-3}$ TBPTT-$w32$ ($89.18$ PPL, Q4 $87.09$) leads overall and H2/Q4 largely via its $2\times$ higher LR. Middle-top (48L 1.3B un-reset Basque, unified 6-way Holm): Frozen collapses near 3k tokens; un-reset adapting arms repair collapse (paying a $+0.0486$-nat Q1 transient vs.\ Frozen, $p_{\text{Holm}}=0.003383$), where RightLoRA beats $d{=}0$ (10/10), $w4$ (9/10; two-pass implementation inflates $w4$ runtime/VRAM), non-overlapping $w128$ (10/10, $4\times$ fewer updates: 64 vs.\ 256 steps), and SVD-$B_r$ (10/10), while tying $w32$ ($p_t=0.140$). Middle-bottom (48L 1.3B collapse-free reset-every-2048 Basque, unified 4-way Holm): Q1 ($0\text{--}2047$) ends where the first reset fires (Frozen Q1 $= 3.3304$ either way); removing post-3k Q2--Q4 collapse shifts the dev-optimal LR down $4\times$ ($5\times 10^{-4}$ vs.\ $2\times 10^{-3}$), eliminating the $2\times 10^{-3}$ Q1 overshoot (9/10 improve vs.\ Frozen, $p_t=0.0058$). RightLoRA+r2048 ($25.92$ PPL) beats Frozen+r2048, $d{=}0$+r2048, and matched TBPTT-$w32$+r2048 ($26.23$ PPL) on 10/10 articles overall ($p_{\text{Holm}}=1.75\times 10^{-4}$, $p_{w,\text{Holm}}=0.00781$; $1.21\times$ $w32$ gain, $1.88\times$ $d{=}0$ gain) and H2 (10/10, $p_{\text{Holm}}=2.22\times 10^{-4}$) in $48$ MiB less VRAM. $^\dagger$4/10 runs experienced GPU contention ($215\text{--}350$ t/s); the 6 uncontended runs average $555$ t/s, slightly faster than RightLoRA+r2048 ($541.7$ t/s). Bottom (48L 1.3B English $n=6$, 4-way Holm): TBPTT-$w32$ attains the lowest overall NLL (5/6 wins vs.\ 0-hop RightLoRA, n.s., $p_{\text{Holm}}=0.452$); 0-hop RightLoRA recovers Q4 drift vs.\ Frozen ($p_{\text{Holm}}=0.0224$, 6/6) and leads $d{=}0$ in Q4 on 6/6 files ($p_{\text{Holm}}=0.310$, $p_{w,\text{Holm}}=0.125$). Boundary-stitched \texttt{RightLoRA-Stitch-}$w32$ comparisons appear in Table~\ref{tab:stitch}.}
 \label{tab:ood8k_results}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccr@{}}
 \toprule
-\multicolumn{7}{l}{\textbf{24L Mamba-2-130M ($n=10$ Unseen 8,192-Token Basque Wikipedia Articles, $\mathrm{lr}=5\times 10^{-4}$ unless noted, 256 Steps)}} \\
-Arm & Overall NLL [95\% CI] & Overall PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & Speed / VRAM & 5-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
+\multicolumn{7}{l}{\textbf{24L Mamba-2-130M ($n=10$ Unseen 8k Basque Wikipedia, $\mathrm{lr}=5\times 10^{-4}$ unless noted, 256 Steps)}} \\
+Arm & All NLL [95\% CI] & PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & Speed / VRAM & 5-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
 \midrule
 Frozen (lr=0) & 4.8660 [4.770, 4.962] & 130.88 & 4.6353 / 5.2029 & 272.47 & 6.11 ms/t & $2.52\times 10^{-7}$ / 0.00977 (10/10) \\
-Frozen+r2048 (reset ctrl) & 4.6107 [4.534, 4.688] & 101.10 & 4.6353 / 4.6163 & 104.42 & fp32 GPU ctrl & $2.09\times 10^{-4}$ / 0.00977 (10/10) \\
+Frozen+r2048 & 4.6107 [4.534, 4.688] & 101.10 & 4.6353 / 4.6163 & 104.42 & fp32 GPU ctrl & $2.09\times 10^{-4}$ / 0.00977 (10/10) \\
 Online $d{=}0$ & 4.6422 [4.563, 4.721] & 104.36 & 4.6276 / 4.7673 & 129.72 & 14.56 ms/t & $2.06\times 10^{-6}$ / 0.00977 (10/10) \\
 TBPTT-$w4$ & 4.6045 [4.523, 4.686] & 100.54 & 4.6220 / 4.7037 & 119.10 & 18.61 ms/t & $7.31\times 10^{-4}$ / 0.00977 (10/10) \\
 \rowcolor[RGB]{238,246,252} RightLoRA ($\Xi_t$) & 4.5342 [4.467, 4.601] & 93.52 & \textbf{4.6070} / 4.5846 & 99.51 & 18.09 ms/t & ref.\ (Q1 10/10 all) \\
-TBPTT-$w32$ (lr=5e-4, matched, GPU) & 4.5209 [4.439, 4.603] & 92.48 & 4.6192 / 4.5471 & 98.07 & 1{,}054 t/s / 690.2 MiB & 0.222 / 0.322 (4/10; Q1 RL 10/10) \\
-TBPTT-$w32$ (lr=1e-3, dev-tuned, GPU) & \textbf{4.4859} [4.412, 4.559] & \textbf{89.18} & 4.6366 / \textbf{4.4528} & \textbf{87.09} & 1{,}151 t/s / 690.3 MiB & 0.00186 / 0.00977 (1/10; $w32$ 9/10) \\
+TBPTT-$w32$ (5e-4, match) & 4.5209 [4.439, 4.603] & 92.48 & 4.6192 / 4.5471 & 98.07 & 1{,}054 t/s / 690 MiB & 0.222 / 0.322 (4/10; Q1 10/10) \\
+TBPTT-$w32$ (1e-3, dev) & \textbf{4.4859} [4.412, 4.559] & \textbf{89.18} & 4.6366 / \textbf{4.4528} & \textbf{87.09} & 1{,}151 t/s / 690 MiB & 0.00186 / 0.00977 (1/10) \\
 \midrule
-\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Live on AMD RX 7900 XTX ($n=10$ Un-Reset Basque, $C{=}32$, $\mathrm{lr}=2.0\times 10^{-3}$ unless noted)}} \\
-Arm & Overall NLL [95\% CI] & Overall PPL $\downarrow$ & Q1 / H1 NLL & Q4 PPL $\downarrow$ & GPU Speed / VRAM & 6-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
+\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Live on RX 7900 XTX ($n=10$ Un-Reset Basque, $C{=}32$, $\mathrm{lr}=2.0\times 10^{-3}$ unless noted)}} \\
+Arm & All NLL [95\% CI] & PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & t/s / MiB & 6-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
 \midrule
-Frozen (lr=0) & 6.0625 [5.804, 6.321] & 455.81 & \textbf{3.3304} / 4.0314 & 10{,}229.5 & 1{,}819.7 t/s / 2{,}793 MiB & $5.63\times 10^{-9}$ / 0.0117 (10/10) \\
-Online $d{=}0$ & 3.4462 [3.379, 3.514] & 31.51 & 3.3538 / 3.4336 & 30.10 & 657.0 t/s / 3{,}179 MiB & 0.00996 / 0.0117 (10/10) \\
-TBPTT-$w4$ & 3.4366 [3.360, 3.514] & 31.25 & 3.3615 / 3.4715 & 29.26 & 359.0 t/s / 3{,}907 MiB & 0.00259 / 0.0117 (9/10) \\
-TBPTT-$w128$ (lr=1.5e-3) & 3.5740 [3.464, 3.684] & 36.04 & 3.3348 / 3.5984 & 29.18 & 446.7 t/s / 4{,}487 MiB & 0.00259 / 0.0117 (10/10) \\
-TBPTT-$w32$ & \textbf{3.3455} [3.283, 3.408] & \textbf{28.47} & 3.3695 / 3.3999 & \textbf{26.68} & 570.6 t/s / 3{,}240 MiB & 0.140 / 0.232 (4/10) \\
-\rowcolor[RGB]{238,246,252} RightLoRA ($\Xi_t$, rand $B_r$) & 3.3594 [3.294, 3.425] & 28.88 & 3.3789 / 3.4247 & 26.87 & 612.5 t/s / 3{,}191 MiB & ref.\ (flat $+12.4$ MiB vs.\ $d{=}0$) \\
-RightLoRA + SVD-$B_r$ & 3.4857 [3.396, 3.576] & 32.88 & 3.4959 / 3.5334 & 30.69 & 614.2 t/s / 3{,}191 MiB & 0.00259 / 0.0117 (10/10) \\
+Frozen (lr=0) & 6.0625 [5.804, 6.321] & 455.81 & \textbf{3.3304} / 8.0936 & 10{,}229.5 & 1{,}819.7 / 2{,}793 & $5.63\times 10^{-9}$ / 0.0117 (10/10) \\
+Online $d{=}0$ & 3.4462 [3.379, 3.514] & 31.51 & 3.3538 / 3.4588 & 30.10 & 657.0 / 3{,}179 & 0.00996 / 0.0117 (10/10) \\
+TBPTT-$w4$ & 3.4366 [3.360, 3.514] & 31.25 & 3.3615 / 3.4018 & 29.26 & 359.0 / 3{,}907 & 0.00259 / 0.0117 (9/10) \\
+TBPTT-$w128$ (1.5e-3) & 3.5740 [3.464, 3.684] & 36.04 & 3.3348 / 3.5495 & 29.18 & 446.7 / 4{,}487 & 0.00259 / 0.0117 (10/10) \\
+TBPTT-$w32$ & \textbf{3.3455} [3.283, 3.408] & \textbf{28.47} & 3.3695 / \textbf{3.2912} & \textbf{26.68} & 570.6 / 3{,}240 & 0.140 / 0.232 (4/10) \\
+\rowcolor[RGB]{238,246,252} RightLoRA ($\Xi_t$) & 3.3594 [3.294, 3.425] & 28.88 & 3.3789 / 3.2941 & 26.87 & 612.5 / 3{,}191 & ref.\ ($+12.4$ MiB vs.\ $d{=}0$) \\
+RightLoRA + SVD-$B_r$ & 3.4857 [3.396, 3.576] & 32.88 & 3.4959 / 3.4380 & 30.69 & 614.2 / 3{,}191 & 0.00259 / 0.0117 (10/10) \\
 \midrule
-\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Collapse-Free Periodic State-Reset ($n=10$ Basque, Reset Every 2,048 Tokens, Pure OOD Adaptation)}} \\
-Arm & Overall NLL [95\% CI] & Overall PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & GPU Speed / VRAM & 4-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
+\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Collapse-Free Reset-2048 ($n=10$ Basque, Reset Every 2,048 Tokens, Pure OOD)}} \\
+Arm & All NLL [95\% CI] & PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & t/s / MiB & 4-Way $p_{\text{Holm}}$ / $p_{w,\text{Holm}}$ (RL Wins) \\
 \midrule
-Frozen+r2048 (lr=0) & 3.3207 [3.257, 3.384] & 27.78 & 3.3304 / 3.3329 & 28.65 & 1{,}531.6 t/s / 2{,}758 MiB & $3.92\times 10^{-5}$ / 0.00781 (10/10) \\
-Online $d{=}0$+r2048 (lr=5e-4) & 3.2840 [3.225, 3.343] & 26.76 & 3.3220 / 3.2809 & 27.12 & 579.4 t/s / 3{,}176 MiB & $3.92\times 10^{-5}$ / 0.00781 (10/10) \\
-TBPTT-$w32$+r2048 (lr=5e-4) & 3.2637 [3.203, 3.324] & 26.23 & 3.3188 / 3.2499 & 26.20 & 436.2$^\dagger$ t/s / 3{,}236 MiB & $1.75\times 10^{-4}$ / 0.00781 (10/10) \\
-\rowcolor[RGB]{238,246,252} RightLoRA+r2048 (lr=5e-4) & \textbf{3.2517} [3.191, 3.312] & \textbf{25.92} & \textbf{3.3156} / \textbf{3.2325} & \textbf{25.77} & 541.7 t/s / 3{,}188 MiB & ref.\ (10/10 all; $1.21\times$ $w32$, $1.88\times$ $d{=}0$) \\
+Frozen+r2048 (lr=0) & 3.3207 [3.257, 3.384] & 27.78 & 3.3304 / 3.3329 & 28.65 & 1{,}531.6 / 2{,}758 & $3.92\times 10^{-5}$ / 0.00781 (10/10) \\
+$d{=}0$+r2048 (5e-4) & 3.2840 [3.225, 3.343] & 26.76 & 3.3220 / 3.2809 & 27.12 & 579.4 / 3{,}176 & $3.92\times 10^{-5}$ / 0.00781 (10/10) \\
+TBPTT-$w32$+r2048 (5e-4) & 3.2637 [3.203, 3.324] & 26.23 & 3.3188 / 3.2499 & 26.20 & 436.2$^\dagger$ / 3{,}236 & $1.75\times 10^{-4}$ / 0.00781 (10/10) \\
+\rowcolor[RGB]{238,246,252} RightLoRA+r2048 (5e-4) & \textbf{3.2517} [3.191, 3.312] & \textbf{25.92} & \textbf{3.3156} / \textbf{3.2325} & \textbf{25.77} & 541.7 / 3{,}188 & ref.\ (10/10; $1.21\times$ $w32$) \\
 \midrule
-\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Live on AMD RX 7900 XTX ($n=6$ English Technical / Code Streams, Dev-Locked LRs)}} \\
-Arm & Overall NLL [95\% CI] & Overall PPL $\downarrow$ & Mean Q1 NLL & Q4 PPL $\downarrow$ & GPU Speed / VRAM & 4-Way $p_{\text{Holm}}$ (Ov / Q4, Wins) \\
+\multicolumn{7}{l}{\textbf{48L Mamba-2-1.3B Live on RX 7900 XTX ($n=6$ English Tech / Code Streams, Dev-Locked LRs)}} \\
+Arm & All NLL [95\% CI] & PPL $\downarrow$ & Q1 / H2 NLL & Q4 PPL $\downarrow$ & t/s / MiB & 4-Way $p_{\text{Holm}}$ (All / Q4, Wins) \\
 \midrule
-Frozen (lr=0) & 3.1579 [2.141, 4.175] & 34.16 & 2.2565 & 188.15 & 1{,}742.7 t/s / 2{,}790 MiB & Ov 0.114 (6/6) / Q4 0.0224 (6/6) \\
-Frozen+r2048 (reset ctrl) & 2.3419 [1.683, 3.001] & 12.17 & 2.2565 & 12.27 & 1{,}514.8 t/s / 2{,}758 MiB & Ov $p_t=0.82$ (2/6) / Q4 $p_t=0.44$ (2/6) \\
-Online $d{=}0$ (lr=1e-3) & 2.4204 [1.856, 2.985] & 12.54 & 2.2145 & 13.04 & 624.0 t/s / 3{,}176 MiB & Ov 0.452 (3/6) / Q4 0.310 (6/6) \\
-TBPTT-$w4$ (lr=3e-3) & 2.5635 [1.886, 3.241] & 15.34 & 2.2120 & 37.28 & 342.2 t/s / 3{,}904 MiB & Ov 0.452 (4/6) / Q4 0.454 (5/6) \\
-TBPTT-$w32$ (lr=1e-3) & \textbf{2.2278} [1.793, 2.662] & \textbf{9.89} & 2.1481 & 9.73 & 540.6 t/s / 3{,}236 MiB & Ov 0.452 (1/6) / Q4 0.762 (3/6) \\
-\rowcolor[RGB]{238,246,252} RightLoRA ($\Xi_t$, lr=2e-3) & 2.3035 [1.894, 2.713] & 10.55 & \textbf{2.1408} & \textbf{9.57} & 585.4 t/s / 3{,}188 MiB & ref.\ (Q4 3/6 vs.\ $w32$; n.s.) \\
+Frozen (lr=0) & 3.1579 [2.141, 4.175] & 34.16 & 2.2565 / 3.9709 & 188.15 & 1{,}742.7 / 2{,}790 & 0.114 (6/6) / 0.0224 (6/6) \\
+Frozen+r2048 (ctrl) & 2.3419 [1.683, 3.001] & 12.17 & 2.2565 / 2.3530 & 12.27 & 1{,}514.8 / 2{,}758 & $p_t=0.82$ (2/6) / $0.44$ (2/6) \\
+Online $d{=}0$ (1e-3) & 2.4204 [1.856, 2.985] & 12.54 & 2.2145 / 2.5254 & 13.04 & 624.0 / 3{,}176 & 0.452 (3/6) / 0.310 (6/6) \\
+TBPTT-$w4$ (3e-3) & 2.5635 [1.886, 3.241] & 15.34 & 2.2120 / 2.7038 & 37.28 & 342.2 / 3{,}904 & 0.452 (4/6) / 0.454 (5/6) \\
+TBPTT-$w32$ (1e-3) & \textbf{2.2278} [1.793, 2.662] & \textbf{9.89} & 2.1481 / \textbf{2.2437} & 9.73 & 540.6 / 3{,}236 & 0.452 (1/6) / 0.762 (3/6) \\
+\rowcolor[RGB]{238,246,252} RightLoRA ($\Xi_t$, 2e-3) & 2.3035 [1.894, 2.713] & 10.55 & \textbf{2.1408} / 2.2837 & \textbf{9.57} & 585.4 / 3{,}188 & ref.\ (Q4 3/6 vs.\ $w32$; n.s.) \\
 \bottomrule
 \end{tabular}%
 }

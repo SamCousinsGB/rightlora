@@ -690,6 +690,21 @@ def main() -> int:
         ("V8 130M Matched 5e-4 RL vs w32 overall p_t", fmt_hu(m5p["overall_nll"]["rightlora_5e4_vs_tbptt_w32_5e4"]["p_ttest"], 3)),
         ("V8 130M Matched 5e-4 Stitch vs w32 Q4 p_t", fmt_hu(m5p["q4_nll"]["stitch_w32_5e4_vs_tbptt_w32_5e4"]["p_ttest"], 5)),
     ]
+    # Second-round audit controls: 130M Stitch @ 1e-3 & 1.3B d=0/w4 @ 1.5e-3
+    ar2 = get_json("results/v8_audit_r2_controls.json")
+    st130_1e3 = ar2["part1_130m_stitch_w32_1e3"]
+    d0_15 = ar2["part2_1b_d0_and_w4_1p5e3"]["d0_online_1p5e3"]["held_out_n10_summary"]
+    w4_15 = ar2["part2_1b_d0_and_w4_1p5e3"]["tbptt_w4_1p5e3"]["held_out_n10_summary"]
+    v8_pairs += [
+        ("V8 130M Stitch 1e-3 NLL", fmt_hu(st130_1e3["mean_overall_nll"], 5)),
+        ("V8 130M Stitch 1e-3 PPL", fmt_hu(st130_1e3["mean_overall_ppl"], 2)),
+        ("V8 130M Stitch 1e-3 Q4 PPL", fmt_hu(st130_1e3["mean_q4_ppl"], 2)),
+        ("V8 130M Stitch 1e-3 vs w32 p_t", fmt_hu(st130_1e3["vs_tbptt_w32"]["overall"]["p_t"], 5)),
+        ("V8 1.3B d=0 1.5e-3 PPL", fmt_hu(d0_15["overall_ppl"]["mean"], 2)),
+        ("V8 1.3B d=0 1.5e-3 Q4 PPL", fmt_hu(d0_15["q4_ppl"]["mean"], 2)),
+        ("V8 1.3B w4 1.5e-3 PPL", fmt_hu(w4_15["overall_ppl"]["mean"], 2)),
+        ("V8 1.3B w4 1.5e-3 Q4 PPL", fmt_hu(w4_15["q4_ppl"]["mean"], 2)),
+    ]
     for lbl, val_s in v8_pairs:
         check(f"{lbl} = {val_s}", val_s in all_tex)
 

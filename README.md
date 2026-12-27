@@ -109,7 +109,7 @@ Because of that symmetry, exact fixed-weight single-layer BPTT collapses into a 
 
 **Practical caveats:**
 - Keep `--reset-every 2048` on long streams with pretrained `mamba2-130m` / `mamba2-1.3b` (their 2,048-token pretraining context drifts past ~3k tokens if hidden states are never reset).
-- Chunk stitching bridges cross-layer paths up to lag `w` (`chunk_size`); cross-layer paths whose upper-layer storage lag exceeds `w` are still truncated.
+- Chunk stitching bridges cross-layer paths whose upper-layer interaction stays inside a single `w`-token chunk (`chunk_size`); cross-layer paths that cross a chunk boundary (all upper-layer lags `>= w`, plus an average `lag / w` fraction of shorter lags) are still truncated.
 
 ## Supported Architectures
 

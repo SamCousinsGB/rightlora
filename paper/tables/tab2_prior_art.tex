@@ -1,23 +1,23 @@
 \begin{table}[t]
-\centering
-\caption{Comparison of RightLoRA (Right-Action Online LoRA) against foundational and recent online temporal credit assignment methods. Memory denotes per-layer auxiliary state beyond the forward hidden state $H_t \in \mathbb{R}^{M \times P \times k}$ for rank-$r$ value adapters ($M$ heads, value width $P$, total value width $N = M P$, input width $d_{\mathrm{in}}$, key/state size $k$, horizon $T$, truncation window $w$, distinct decay count $G$; LTI denotes linear time-invariant). RightLoRA achieves a $P$-fold reduction over row-decoupled RTRL ($O(M P r k)$) and $P^2$-fold over dense RTRL ($O(M P^2 r k)$).}
+\centering\setlength{\tabcolsep}{3pt}
+\caption{Comparison of RightLoRA against foundational and recent online temporal credit methods. Aux.\ memory is per layer beyond forward state $H_t \in \mathbb{R}^{M \times P \times k}$ for rank-$r$ value adapters ($M$ heads, value width $P$, $N=MP$, input $d_{\mathrm{in}}$, key size $k$, horizon $T$, window $w$, decay count $G$; LTI = linear time-invariant). RightLoRA gives a $P\times$ reduction over row-decoupled RTRL ($O(MPrk)$) and $P^2\times$ over dense RTRL ($O(MP^2rk)$).}
 \label{tab:prior_art}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-Method & Exact 1-Layer? & Aux. Memory / Layer & Non-Scalar Key $A_t$ & Multi-Layer Rule & Frozen $B_r$? & Lazy Skip \\
+Method & 1-Layer Exact? & Aux.\ RAM / Layer & Key $A_t$ & Multi-Layer & Frz.\ $B_r$? & Lazy Skip \\
 \midrule
-Full BPTT \citep{werbos1990backpropagation} & Exact (all $L$) & $O(T M (P + k))$ & Arbitrary & Exact cross-layer & Optional & No \\
-TBPTT-$w$ \citep{williams1990efficient} & Biased ($>w$) & $O(w M (P + k))$ & Arbitrary & Exact within $w$ & Optional & No \\
-RTRL \citep{williams1989learning} & Exact (all $L$) & $O(M P^2 r k)$ ($O(M P r k)$ row) & Arbitrary & Uncompressed & Optional & No \\
-Online Diag.\ LRU \citep{zucchet2023online} & Exact (diag.\ $L=1$) & $O(M P d_{\mathrm{in}})$ ($O(M P r)$ LoRA) & Diagonal only & 0-hop & No & No \\
-LoRA-FA \citep{zhang2023lorafa} & Offline backprop & $O(T M (P + k))$ & Offline only & Offline backprop & Yes & No \\
-K-prop \citep{liu2026kprop} & Approx.\ (exact last/LTI) & $O(G M P r)$ ($O(G N^2)$ dense) & LTI scalar/diag.\ (leaky) & Kernel backprop & No & No \\
-REST \citep{wu2026rest} & Exact (deep) / Unbiased & $O(1)$ in $T$ (struc./sampled) & General / SNN--RNN & Decoupled traces & No & No \\
-Immediate / $d{=}0$ \citep{shalevmerin2026immediate} & Immediate only & $0$ (no trace) & None (drops $t'<t$) & 0-hop, $d=0$ & Optional & N/A \\
+Full BPTT \citep{werbos1990backpropagation} & Exact (all $L$) & $O(TM(P{+}k))$ & Arbitrary & Exact & Opt. & No \\
+TBPTT-$w$ \citep{williams1990efficient} & Biased ($>w$) & $O(wM(P{+}k))$ & Arbitrary & Exact $\le w$ & Opt. & No \\
+RTRL \citep{williams1989learning} & Exact (all $L$) & $O(MP^2rk)$ / $O(MPrk)$ & Arbitrary & Full Jac. & Opt. & No \\
+Diag.\ LRU \citep{zucchet2023online} & Exact (diag.) & $O(MPd_{\mathrm{in}})$ / $O(MPr)$ & Diag.\ only & 0-hop & No & No \\
+LoRA-FA \citep{zhang2023lorafa} & Offline & $O(TM(P{+}k))$ & Offline & Offline & Yes & No \\
+K-prop \citep{liu2026kprop} & Approx.\ (last/LTI) & $O(GMPr)$ / $O(GN^2)$ & LTI leaky & Kernel BP & No & No \\
+REST \citep{wu2026rest} & Exact / Unbiased & $O(1)$ in $T$ & Gen./SNN & Decoupled & No & No \\
+Immediate / $d{=}0$ \citep{shalevmerin2026immediate} & Immediate & $0$ & None & 0-hop, $d{=}0$ & Opt. & N/A \\
 \midrule
-\textbf{RightLoRA ($\Xi_t$, ours)} & \textbf{Exact (Thm.~\ref{thm:right_action})} & \textbf{$O(M r k)$ ($P\times\downarrow$ row-RTRL)} & \textbf{Arbitrary $k\times k$} & \textbf{0-hop (1-hop lin.)} & \textbf{Yes (Sec.~\ref{sec:thm2})} & \textbf{Exact (Thm.~\ref{thm:lazy_skip})} \\
-\textbf{RightLoRA-Stitch-$w$ (ours)} & \textbf{Exact (Prop.~\ref{prop:stitch_w})} & \textbf{$O(Mrk + wM(P+k))$} & \textbf{Arbitrary $k\times k$} & \textbf{$w$-step x-layer + $\Xi_t$} & \textbf{Yes (Sec.~\ref{sec:thm2})} & No (only $w{=}1$ / 0-hop) \\
+\textbf{RightLoRA ($\Xi_t$, ours)} & \textbf{Exact (Thm.~\ref{thm:right_action})} & \textbf{$O(Mrk)$ ($P\times\downarrow$)} & \textbf{Arb.\ $k{\times}k$} & \textbf{0-hop (1-hop lin.)} & \textbf{Yes} & \textbf{Exact (Thm.~\ref{thm:lazy_skip})} \\
+\textbf{Stitch-$w$ (ours)} & \textbf{Exact (Prop.~\ref{prop:stitch_w})} & \textbf{$O(Mrk{+}wM(P{+}k))$} & \textbf{Arb.\ $k{\times}k$} & \textbf{Chunk x-layer + $\Xi_t$} & \textbf{Yes} & $w{=}1$ only \\
 \bottomrule
 \end{tabular}%
 }
